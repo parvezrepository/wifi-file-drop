@@ -3189,7 +3189,11 @@
 
       function syncPeers(devices) {
         if (!state.clientId || typeof RTCPeerConnection !== 'function') return;
-        const activeIds = new Set(devices.map((d) => d.id).filter((id) => id && id !== state.clientId && !d.offline));
+        const activeIds = new Set(
+          devices
+            .filter((d) => d && d.id && d.id !== state.clientId && !d.offline)
+            .map((d) => d.id)
+        );
         for (const existingId of Array.from(peers.keys())) {
           if (!activeIds.has(existingId)) {
             closePeer(existingId);
@@ -3625,7 +3629,11 @@
                 state.deviceName = selfDev.name;
                 el.deviceNameInput.value = selfDev.name;
               }
-              syncPeers(state.devices);
+              try {
+                syncPeers(state.devices);
+              } catch {
+                // Keep UI rendering resilient even if WebRTC peer setup fails
+              }
               renderDevices();
               renderFiles();
               renderMessages();
@@ -3634,7 +3642,11 @@
             case 'devices': {
               const prevCount = state.devices.length;
               state.devices = Array.isArray(msg.devices) ? msg.devices : [];
-              syncPeers(state.devices);
+              try {
+                syncPeers(state.devices);
+              } catch {
+                // Keep UI rendering resilient
+              }
               renderDevices();
               if (state.devices.length > prevCount && prevCount > 0) {
                 showToast('Device connected');

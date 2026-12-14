@@ -129,11 +129,11 @@ export function detectLanIps() {
       if (!iface.address || iface.address.startsWith('169.254.')) continue;
 
       let priority = 50;
-      if (isVirtual) {
+      if (isVirtual || iface.address.startsWith('192.168.56.')) {
         priority = 90;
-      } else if (iface.address.startsWith('192.168.56.') || iface.address.startsWith('192.168.137.')) {
-        // Common VirtualBox host-only & Windows ICS/hotspot subnets; keep below main router LAN
-        priority = 60;
+      } else if (iface.address.startsWith('192.168.137.')) {
+        // Windows ICS/mobile hotspot virtual subnet; keep below main router LAN
+        priority = 80;
       } else if (iface.address.startsWith('192.168.')) {
         priority = 10;
       } else if (iface.address.startsWith('10.')) {
