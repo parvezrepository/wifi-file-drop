@@ -58,22 +58,30 @@ if errorlevel 1 (
 :: 3. Ensure Windows Firewall allows port and node.exe on ANY network profile (only prompts UAC if missing)
 for /f "delims=" %%N in ('where node 2^>nul') do set "NODE_EXE=%%N"
 if "%NODE_EXE%"=="" set "NODE_EXE=C:\Program Files\nodejs\node.exe"
-netsh advfirewall firewall show rule name="WiFi Drop Node" >nul 2>&1
+powershell -NoProfile -Command "if ((Get-NetFirewallRule -DisplayName 'WiFi Drop %PORT_NUM%' -ErrorAction SilentlyContinue) -and (Get-NetFirewallRule -DisplayName 'WiFi Drop Node' -ErrorAction SilentlyContinue)) { exit 0 } else { exit 1 }" >nul 2>&1
 if errorlevel 1 (
     echo [*] Allowing port %PORT_NUM% and Node.js in Windows Firewall ^(click Yes if prompted^)...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-      "$cmds = \"netsh advfirewall firewall delete rule name='WiFi Drop %PORT_NUM%' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop %PORT_NUM%' dir=in action=allow protocol=TCP localport=%PORT_NUM% profile=any; netsh advfirewall firewall delete rule name='WiFi Drop Node' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop Node' dir=in action=allow program='%NODE_EXE%' profile=any; powershell -NoProfile -Command 'Get-NetFirewallApplicationFilter -Program ''*\node.exe'' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { `$_.Direction -eq ''Inbound'' -and `$_.Action -eq ''Block'' } | Set-NetFirewallRule -Action Allow -Profile Any'\"; " ^
-      "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); " ^
-      "if ($isAdmin) { cmd /c $cmds } else { Start-Process cmd -ArgumentList '/c', $cmds -Verb RunAs -Wait }" >nul 2>&1
+    set "FW_PS1=%TEMP%\wifidrop-fw.ps1"
+    (
+        echo $nodeExe = "%NODE_EXE%"
+        echo Remove-NetFirewallRule -DisplayName "WiFi Drop %PORT_NUM%","WiFi Drop Node" -ErrorAction SilentlyContinue
+        echo New-NetFirewallRule -DisplayName "WiFi Drop %PORT_NUM%" -Direction Inbound -Protocol TCP -LocalPort %PORT_NUM% -Action Allow -Profile Any ^| Out-Null
+        echo if ^(Test-Path $nodeExe^) { New-NetFirewallRule -DisplayName "WiFi Drop Node" -Direction Inbound -Program $nodeExe -Action Allow -Profile Any ^| Out-Null }
+        echo Get-NetFirewallApplicationFilter -Program "*\node.exe" -ErrorAction SilentlyContinue ^| Get-NetFirewallRule ^| Where-Object { $_.Direction -eq "Inbound" -and $_.Action -eq "Block" } ^| Set-NetFirewallRule -Action Allow -Profile Any
+    ) > "%FW_PS1%"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); if ($isAdmin) { & '%FW_PS1%' } else { Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','%FW_PS1%' -Verb RunAs -Wait }"
+    del /f /q "%FW_PS1%" >nul 2>&1
 )
 
-:: 4. If already running on this port, just open the browser; otherwise start server + open browser
-powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:%PORT_NUM%/api/info' -TimeoutSec 1; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; exit 1" >nul 2>&1
+:: 4. If already running on this port with latest server, open browser; otherwise restart & open
+powershell -NoProfile -Command "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:%PORT_NUM%/api/info' -TimeoutSec 1; if ($r.url -and ($null -ne $r.candidates)) { exit 0 } } catch {}; exit 1" >nul 2>&1
 if not errorlevel 1 (
     echo [*] WiFi Drop is already running! Opening http://localhost:%PORT_NUM% ...
     start "" "http://localhost:%PORT_NUM%"
     exit /b 0
 )
+
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 
 echo [*] Launching WiFi Drop on port %PORT_NUM% and opening browser...
 start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:%PORT_NUM%"

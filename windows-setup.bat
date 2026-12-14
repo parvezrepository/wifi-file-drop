@@ -69,10 +69,16 @@ set "DESKTOP_URL=%USERPROFILE%\Desktop\WiFi Drop.url"
 echo [*] Allowing port 3000 and Node.js through Windows Firewall ^(click Yes if UAC asks^)...
 for /f "delims=" %%N in ('where node 2^>nul') do set "NODE_EXE=%%N"
 if "%NODE_EXE%"=="" set "NODE_EXE=C:\Program Files\nodejs\node.exe"
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$cmds = \"netsh advfirewall firewall delete rule name='WiFi Drop 3000' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop 3000' dir=in action=allow protocol=TCP localport=3000 profile=any; netsh advfirewall firewall delete rule name='WiFi Drop Node' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop Node' dir=in action=allow program='%NODE_EXE%' profile=any; powershell -NoProfile -Command 'Get-NetFirewallApplicationFilter -Program ''*\node.exe'' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { `$_.Direction -eq ''Inbound'' -and `$_.Action -eq ''Block'' } | Set-NetFirewallRule -Action Allow -Profile Any'\"; " ^
-  "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); " ^
-  "if ($isAdmin) { cmd /c $cmds } else { Start-Process cmd -ArgumentList '/c', $cmds -Verb RunAs -Wait }" >nul 2>&1
+set "FW_PS1=%TEMP%\wifidrop-fw.ps1"
+(
+    echo $nodeExe = "%NODE_EXE%"
+    echo Remove-NetFirewallRule -DisplayName "WiFi Drop 3000","WiFi Drop Node" -ErrorAction SilentlyContinue
+    echo New-NetFirewallRule -DisplayName "WiFi Drop 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Any ^| Out-Null
+    echo if ^(Test-Path $nodeExe^) { New-NetFirewallRule -DisplayName "WiFi Drop Node" -Direction Inbound -Program $nodeExe -Action Allow -Profile Any ^| Out-Null }
+    echo Get-NetFirewallApplicationFilter -Program "*\node.exe" -ErrorAction SilentlyContinue ^| Get-NetFirewallRule ^| Where-Object { $_.Direction -eq "Inbound" -and $_.Action -eq "Block" } ^| Set-NetFirewallRule -Action Allow -Profile Any
+) > "%FW_PS1%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); if ($isAdmin) { & '%FW_PS1%' } else { Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','%FW_PS1%' -Verb RunAs -Wait }"
+del /f /q "%FW_PS1%" >nul 2>&1
 
 echo [*] Restarting WiFi Drop in the background...
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
@@ -111,11 +117,8 @@ if exist "%DESKTOP_URL%" del /f /q "%DESKTOP_URL%"
 echo [*] Stopping background WiFi Drop server if running...
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 
-echo [*] Removing Windows Firewall rule for port 3000...
-netsh advfirewall firewall delete rule name="WiFi Drop 3000" >nul 2>&1
-if errorlevel 1 (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process netsh -ArgumentList 'advfirewall firewall delete rule name=\"WiFi Drop 3000\"' -Verb RunAs -Wait" >nul 2>&1
-)
+echo [*] Removing Windows Firewall rules...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ps = 'Remove-NetFirewallRule -DisplayName \"WiFi Drop 3000\",\"WiFi Drop Node\" -ErrorAction SilentlyContinue'; $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); if ($isAdmin) { Invoke-Expression $ps } else { Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',$ps -Verb RunAs -Wait }" >nul 2>&1
 
 echo.
 echo [OK] Auto-start and firewall rule removed.
