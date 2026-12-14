@@ -3356,6 +3356,20 @@
           ui.rateSpan.textContent = '100%';
           ui.actionBtn.className = 'clay-btn clay-btn-sm';
           ui.actionBtn.textContent = 'Dismiss';
+          const targetObj = targetId !== 'all' ? state.devices.find((d) => d.id === targetId) : null;
+          upsertFile({
+            id: 'p2p-' + transferId,
+            name: file.name || 'file',
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            sender: senderName,
+            senderId: state.clientId,
+            targetId,
+            targetName: targetObj ? targetObj.name : '',
+            createdAt: new Date().toISOString(),
+            isP2P: true,
+            blobUrl: URL.createObjectURL(file)
+          }, false);
           recordSendSummaryToast(targetId, file.name);
           window.setTimeout(() => ui.item.remove(), 2600);
         } catch {
