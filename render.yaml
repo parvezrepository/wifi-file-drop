@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: wifi-drop
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FILE_TTL_MS
+        value: "3600000"

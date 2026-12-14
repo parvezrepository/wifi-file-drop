@@ -1,0 +1,3893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#7C3AED">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WiFi Drop">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <title>WiFi Drop — Instant Local File &amp; Text Share</title>
+  <style>
+    :root {
+      --ink: #18181B;
+      --ink-72: rgba(24, 24, 27, 0.72);
+      --ink-60: rgba(24, 24, 27, 0.60);
+      --ink-40: rgba(24, 24, 27, 0.40);
+      --ink-15: rgba(24, 24, 27, 0.14);
+      --ink-08: rgba(24, 24, 27, 0.08);
+      --violet: #7C3AED;
+      --violet-hover: #6D28D9;
+      --violet-tint: rgba(124, 58, 237, 0.08);
+      --yellow: #FACC15;
+      --yellow-hover: #EAB308;
+      --yellow-tint: rgba(250, 204, 21, 0.22);
+      --white: #FFFFFF;
+      --white-25: rgba(255, 255, 255, 0.25);
+
+      /* Small status signal exceptions only */
+      --signal-green: #16A34A;
+      --signal-amber: #D97706;
+      --signal-red: #DC2626;
+      --signal-red-tint: rgba(220, 38, 38, 0.14);
+
+      --shadow-shell: 0 8px 0 var(--ink);
+      --shadow-panel: 0 6px 0 var(--ink);
+      --shadow-btn: 0 4px 0 var(--ink);
+      --shadow-row: 0 3px 0 var(--ink);
+      --shadow-modal: 0 12px 0 var(--ink);
+      --shadow-press: 0 1px 0 var(--ink);
+
+      --radius-shell: 28px;
+      --radius-panel: 24px;
+      --radius-modal: 32px;
+      --radius-control: 16px;
+      --radius-dropzone: 20px;
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    ::selection {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--white);
+      background-image: radial-gradient(var(--violet) 1.35px, transparent 1.35px);
+      background-size: 26px 26px;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--ink);
+      box-shadow: 0 0 0 5px var(--yellow);
+      outline-offset: 1px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Keyframes */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-5px) rotate(1deg); }
+    }
+
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0) rotate(4deg); }
+      50% { transform: translateY(4px) rotate(-2deg); }
+    }
+
+    @keyframes popSpring {
+      0% { opacity: 0; transform: scale(0.82); }
+      65% { opacity: 1; transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes burst {
+      0% { transform: scale(0.92); }
+      50% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes statusPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+
+    @keyframes statusShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-2px); }
+      75% { transform: translateX(2px); }
+    }
+
+    body.tab-hidden .sticker-float,
+    body.tab-hidden .sticker-float-rev {
+      animation-play-state: paused !important;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      padding-bottom: 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Shared Tactile Primitives */
+    .clay-panel {
+      background: var(--white);
+      border: 3px solid var(--ink);
+      border-radius: var(--radius-panel);
+      box-shadow: var(--shadow-panel);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    .clay-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-control);
+      border: 3px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: var(--shadow-btn);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .clay-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: var(--yellow-tint);
+    }
+
+    .clay-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: var(--shadow-press);
+    }
+
+    .clay-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: translateY(2px);
+    }
+
+    .clay-btn-violet {
+      background: var(--violet);
+      color: var(--white);
+    }
+
+    .clay-btn-violet:hover:not(:disabled) {
+      background: var(--violet-hover);
+    }
+
+    .clay-btn-yellow {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+
+    .clay-btn-yellow:hover:not(:disabled) {
+      background: var(--yellow-hover);
+    }
+
+    .clay-btn-danger:hover:not(:disabled) {
+      background: var(--signal-red-tint);
+      color: var(--signal-red);
+    }
+
+    .clay-btn-sm {
+      min-height: 40px;
+      padding: 0 12px;
+      font-size: 0.84rem;
+      border-width: 2px;
+      border-radius: 13px;
+      box-shadow: var(--shadow-row);
+    }
+
+    .clay-btn-sm:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: var(--shadow-press);
+    }
+
+    .micro-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .micro-chip-violet {
+      background: var(--violet);
+      color: var(--white);
+    }
+
+    .micro-chip-yellow {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--violet);
+      color: var(--white);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      font-family: var(--font-mono);
+    }
+
+    .muted-hint {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink-72);
+    }
+
+    /* Header Bar */
+    .topbar {
+      background: var(--white);
+      border: 4px solid var(--ink);
+      border-radius: var(--radius-shell);
+      box-shadow: var(--shadow-shell);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      border: 3px solid var(--ink);
+      background: var(--violet);
+      color: var(--yellow);
+      box-shadow: var(--shadow-btn);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .brand-icon::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 7px;
+      right: 7px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--white-25);
+      pointer-events: none;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .brand-title-accent {
+      color: var(--violet);
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink-72);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 auto;
+      justify-content: flex-end;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 3px solid var(--ink);
+      background: var(--white);
+      box-shadow: var(--shadow-btn);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      flex-shrink: 0;
+    }
+
+    .status-pill.connected .status-dot {
+      background: var(--signal-green);
+      animation: statusPulse 2s ease-in-out infinite;
+    }
+
+    .status-pill.reconnecting .status-dot {
+      background: var(--yellow);
+      animation: statusPulse 1s ease-in-out infinite;
+    }
+
+    .status-pill.disconnected .status-dot {
+      background: var(--signal-red);
+      animation: statusShake 0.4s ease-in-out 2;
+    }
+
+    .status-pill.burst-pop {
+      animation: burst 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .identity-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--white);
+      border: 3px solid var(--ink);
+      border-radius: var(--radius-control);
+      box-shadow: inset 0 3px 0 var(--ink-08), var(--shadow-btn);
+      padding: 0 12px;
+      min-height: 44px;
+      flex: 1 1 170px;
+      max-width: 240px;
+    }
+
+    .identity-group label {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-60);
+      white-space: nowrap;
+    }
+
+    .identity-input {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      padding: 6px 2px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .identity-input:focus {
+      outline: none;
+    }
+
+    .identity-group:focus-within {
+      box-shadow: inset 0 3px 0 var(--ink-08), 0 0 0 4px var(--yellow), var(--shadow-btn);
+    }
+
+    /* QR Banner (Violet Clay Stage) */
+    .qr-banner {
+      background: var(--violet);
+      color: var(--white);
+      border: 4px solid var(--ink);
+      border-radius: var(--radius-shell);
+      box-shadow: var(--shadow-shell);
+      padding: 20px 22px;
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .clay-specular {
+      position: absolute;
+      top: 8px;
+      left: 24px;
+      width: 96px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--white-25);
+      pointer-events: none;
+    }
+
+    .qr-banner-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+
+    .qr-frame-card {
+      width: 116px;
+      height: 116px;
+      padding: 8px;
+      background: var(--white);
+      border: 3px solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 0 5px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .qr-frame-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .qr-banner-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 200px;
+    }
+
+    .qr-banner-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .qr-banner-title {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--white);
+    }
+
+    .sticker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      box-shadow: 0 3px 0 var(--ink);
+      pointer-events: none;
+    }
+
+    .sticker-float {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+
+    .sticker-float-rev {
+      animation: floatReverse 4s ease-in-out infinite;
+    }
+
+    .url-chip {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: var(--ink);
+      color: var(--yellow);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .qr-banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Main 2-Column Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr 1.04fr;
+      }
+    }
+
+    .column-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    @media (max-width: 899px) {
+      .column-stack {
+        display: contents;
+      }
+      .panel-send-to { order: 1; }
+      .panel-send-files { order: 2; }
+      .panel-text-share { order: 3; }
+      .panel-shared-files { order: 4; }
+    }
+
+    /* Send To Devices */
+    .devices-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .device-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 3px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      max-width: 100%;
+      box-shadow: var(--shadow-btn);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease, outline-color 0.12s ease;
+    }
+
+    .device-pill:hover:not(.is-self):not(.is-offline) {
+      transform: translateY(-2px);
+      background: var(--violet-tint);
+    }
+
+    .device-pill:active:not(.is-self):not(.is-offline) {
+      transform: translateY(3px);
+      box-shadow: var(--shadow-press);
+    }
+
+    .device-pill.is-target {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+
+    .device-pill.is-target:hover:not(.is-self) {
+      background: var(--yellow-hover);
+    }
+
+    .device-pill.is-self {
+      border-style: dashed;
+      cursor: default;
+      box-shadow: none;
+      background: var(--white);
+    }
+
+    .device-pill.is-offline {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .device-pill.drop-hover {
+      transform: scale(1.05);
+      background: var(--yellow);
+      outline: 3px dashed var(--ink);
+      outline-offset: 4px;
+    }
+
+    .device-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 180px;
+    }
+
+    .pill-chip {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    .pill-chip-yellow {
+      background: var(--yellow);
+    }
+
+    .pill-chip-violet {
+      background: var(--violet);
+      color: var(--white);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      width: 100%;
+      border: 3px dashed var(--ink);
+      border-radius: var(--radius-dropzone);
+      background: var(--violet-tint);
+      padding: 30px 18px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 184px;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      background: var(--yellow-tint);
+      transform: translateY(-2px);
+    }
+
+    .dropzone-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      border: 3px solid var(--ink);
+      background: var(--violet);
+      color: var(--yellow);
+      box-shadow: var(--shadow-btn);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dropzone-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .dropzone-sub {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink-72);
+    }
+
+    /* Upload Queue */
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .queue-list:empty {
+      display: none;
+    }
+
+    .upload-item {
+      background: var(--white);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius-control);
+      box-shadow: var(--shadow-row);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .upload-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upload-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .upload-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--violet);
+      background-image: repeating-linear-gradient(
+        -45deg,
+        var(--violet),
+        var(--violet) 8px,
+        var(--yellow) 8px,
+        var(--yellow) 16px
+      );
+      transition: width 0.12s linear;
+    }
+
+    .upload-item.done .progress-fill {
+      background: var(--violet);
+    }
+
+    .upload-item.error .progress-fill,
+    .upload-item.cancelled .progress-fill {
+      background: var(--signal-red);
+    }
+
+    .upload-stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--ink-72);
+    }
+
+    .upload-item.error .upload-stats {
+      color: var(--signal-red);
+    }
+
+    /* Empty States */
+    .empty-state {
+      padding: 24px 16px;
+      text-align: center;
+      border: 2.5px dashed var(--ink-40);
+      border-radius: var(--radius-dropzone);
+      background: var(--white);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink-72);
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    /* File & Text Rows */
+    .files-list,
+    .messages-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .messages-feed {
+      max-height: 440px;
+      overflow-y: auto;
+      padding: 2px 4px 6px 2px;
+    }
+
+    .file-row,
+    .msg-row {
+      background: var(--white);
+      border: 2px solid var(--ink);
+      border-radius: var(--radius-control);
+      box-shadow: var(--shadow-row);
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .msg-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .file-row.is-new {
+      background: var(--yellow-tint);
+    }
+
+    .file-thumb-box {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: var(--violet);
+      color: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .file-thumb-box.variant-yellow {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+
+    .file-thumb-box.variant-white {
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    .file-thumb-btn {
+      cursor: zoom-in;
+      background: var(--white);
+    }
+
+    .file-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .file-ext-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 2px 4px;
+      text-align: center;
+      word-break: break-all;
+    }
+
+    .file-info {
+      flex: 1 1 170px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .file-name {
+      font-size: 0.94rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-72);
+    }
+
+    .file-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 480px) {
+      .file-actions {
+        width: 100%;
+      }
+      .file-actions .clay-btn {
+        flex: 1;
+      }
+    }
+
+    /* Text Share */
+    .text-compose {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 90px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      border: 3px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      box-shadow: inset 0 3px 0 var(--ink-08);
+      resize: vertical;
+      font-size: 0.94rem;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .text-input::placeholder {
+      color: var(--ink-60);
+    }
+
+    .text-input:focus {
+      outline: none;
+      box-shadow: inset 0 3px 0 var(--ink-08), 0 0 0 4px var(--yellow);
+    }
+
+    .compose-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compose-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .msg-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .msg-sender-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-72);
+    }
+
+    .msg-sender {
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .msg-body {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 600;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.5;
+    }
+
+    .msg-link {
+      color: var(--violet);
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .otp-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 8px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-weight: 900;
+    }
+
+    .msg-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* Full-window Drag Overlay */
+    .global-drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(24, 24, 27, 0.65);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    .global-drop-card {
+      width: min(460px, 100%);
+      background: var(--white);
+      border: 4px solid var(--ink);
+      border-radius: var(--radius-modal);
+      box-shadow: var(--shadow-modal);
+      padding: 18px;
+      animation: popSpring 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .global-drop-inner {
+      border: 3px dashed var(--yellow);
+      border-radius: 22px;
+      padding: 26px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .global-drop-inner h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 900;
+    }
+
+    .global-drop-inner p {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ink-72);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(24, 24, 27, 0.65);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      padding-top: 56px;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      width: min(460px, 100%);
+      background: var(--white);
+      border: 4px solid var(--ink);
+      border-radius: var(--radius-modal);
+      box-shadow: var(--shadow-modal);
+      position: relative;
+      overflow: visible;
+      animation: popSpring 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      transition: transform 0.14s ease-out;
+    }
+
+    .modal-card.lightbox-card {
+      width: min(820px, 100%);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-mascot-perch {
+      position: absolute;
+      top: -54px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .modal-violet-zone {
+      background: var(--violet);
+      color: var(--white);
+      border-bottom: 4px solid var(--ink);
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      padding: 36px 20px 18px;
+      text-align: center;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 14px;
+      border: 3px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      box-shadow: var(--shadow-row);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .modal-close-btn:hover {
+      background: var(--yellow);
+      transform: translateY(-2px);
+    }
+
+    .modal-close-btn:active {
+      transform: translateY(2px);
+      box-shadow: var(--shadow-press);
+    }
+
+    .modal-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .qr-modal-frame {
+      width: min(240px, 68vw);
+      aspect-ratio: 1;
+      padding: 12px;
+      background: var(--white);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      box-shadow: 0 5px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .qr-modal-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .qr-star-sticker {
+      position: absolute;
+      top: -12px;
+      right: -12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      color: var(--ink);
+      box-shadow: 0 3px 0 var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .modal-url-row {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .modal-url-box {
+      flex: 1 1 180px;
+      min-width: 0;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      background: var(--ink);
+      color: var(--yellow);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .room-join-row {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 2px dashed var(--ink-15);
+    }
+
+    .room-input {
+      flex: 1 1 130px;
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .lightbox-img-wrap {
+      max-height: 70vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--white);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Mascot */
+    .mascot-svg {
+      display: block;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .mascot-pupil {
+      transition: transform 0.08s linear;
+    }
+
+    /* Toast */
+    .toast-region {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: min(calc(100vw - 36px), 400px);
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: var(--white);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: 0 5px 0 var(--ink);
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      animation: popSpring 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .toast-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--signal-green);
+      flex-shrink: 0;
+    }
+
+    .toast.error .toast-dot {
+      background: var(--signal-red);
+    }
+
+    .toast-action {
+      background: var(--yellow);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: 900;
+      text-decoration: none;
+      box-shadow: 0 2px 0 var(--ink);
+      flex-shrink: 0;
+    }
+
+    /* Mobile 360px Polish */
+    @media (max-width: 600px) {
+      .app-shell {
+        padding: 12px;
+        gap: 14px;
+      }
+      .topbar {
+        padding: 12px;
+        border-radius: 24px;
+      }
+      .topbar-controls {
+        justify-content: stretch;
+      }
+      .identity-group {
+        max-width: none;
+        flex: 1 1 100%;
+      }
+      .qr-banner {
+        padding: 14px;
+        border-radius: 24px;
+      }
+      .qr-frame-card {
+        width: 92px;
+        height: 92px;
+      }
+      .clay-panel {
+        padding: 14px;
+        border-radius: 22px;
+      }
+      .toast-region {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: min(calc(100vw - 24px), 400px);
+      }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .modal-card {
+        transform: none !important;
+      }
+      .mascot-pupil {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <circle cx="12" cy="20" r="1.3" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">WiFi <span class="brand-title-accent">Drop</span></h1>
+          <p class="brand-sub">Instant same-Wi-Fi file &amp; text share</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div id="connectionStatus" class="status-pill reconnecting" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connectionLabel">Reconnecting...</span>
+        </div>
+
+        <div class="identity-group">
+          <label for="deviceNameInput">You:</label>
+          <input
+            id="deviceNameInput"
+            class="identity-input"
+            type="text"
+            maxlength="40"
+            placeholder="Device name"
+            autocomplete="off"
+          >
+        </div>
+
+        <button id="roomChipBtn" class="clay-btn clay-btn-sm" type="button" title="View or switch room">
+          <span id="roomChipLabel">Room: Local</span>
+        </button>
+
+        <button id="installAppBtn" class="clay-btn clay-btn-sm" type="button" hidden>
+          <span>Install App</span>
+        </button>
+
+        <button id="openQrBtn" class="clay-btn clay-btn-yellow" type="button" aria-haspopup="dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3z"></path>
+            <path d="M20 14v7h-6"></path>
+            <path d="M20 20h1"></path>
+          </svg>
+          <span>Connect Device</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- QR Banner -->
+    <section id="pairBanner" class="qr-banner" aria-labelledby="pairHeading">
+      <div class="clay-specular" aria-hidden="true"></div>
+      <div class="qr-banner-left">
+        <button id="qrMiniBtn" class="qr-frame-card" type="button" aria-label="Open Big QR code"></button>
+        <div class="qr-banner-copy">
+          <div class="qr-banner-title-row">
+            <h2 id="pairHeading" class="qr-banner-title">Scan with phone camera on same Wi-Fi</h2>
+            <span id="localModeSticker" class="sticker-badge sticker-float" style="transform: rotate(-2deg);">Local Only &bull; No Internet Needed</span>
+          </div>
+          <div id="bannerUrlText" class="url-chip" tabindex="0">Loading LAN URL...</div>
+        </div>
+      </div>
+
+      <div class="qr-banner-actions">
+        <button id="bannerCopyBtn" class="clay-btn" type="button">Copy Link</button>
+        <button id="bannerZoomBtn" class="clay-btn clay-btn-yellow" type="button">Big QR</button>
+        <button id="bannerHideBtn" class="clay-btn" type="button" aria-label="Hide QR banner">Hide</button>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Utility Grid -->
+    <main class="main-grid">
+      <!-- Left Column: Send To + Send Files -->
+      <div class="column-stack">
+        <section class="clay-panel panel-send-to" aria-labelledby="devicesHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2 id="devicesHeading" class="panel-title">Send To</h2>
+              <span id="devicesCount" class="count-pill">0</span>
+            </div>
+            <span id="uploadTargetHint" class="micro-chip micro-chip-yellow">Target: Everyone</span>
+          </div>
+
+          <div id="devicesList" class="devices-list" role="list"></div>
+          <p id="deviceDropHint" class="muted-hint">Tap a device to send privately, or drop files directly onto any device pill.</p>
+        </section>
+
+        <section class="clay-panel panel-send-files" aria-labelledby="uploadHeading">
+          <div class="panel-header">
+            <h2 id="uploadHeading" class="panel-title">Send Files</h2>
+            <span class="micro-chip">Paste screenshot (Ctrl+V) or drop anywhere</span>
+          </div>
+
+          <button
+            id="dropzone"
+            class="dropzone"
+            type="button"
+            aria-label="Tap to pick photos, videos, or files, or drag and drop"
+          >
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-title">Tap to pick photos, videos, or files</p>
+            <p class="dropzone-sub">Or drag &amp; drop anywhere on this window &mdash; instant full Wi-Fi speed</p>
+          </button>
+          <input id="fileInput" type="file" multiple class="sr-only" aria-hidden="true" tabindex="-1">
+
+          <div id="uploadQueue" class="queue-list" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <!-- Right Column: Shared Files + Text & Link Share -->
+      <div class="column-stack">
+        <section class="clay-panel panel-shared-files" aria-labelledby="filesHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2 id="filesHeading" class="panel-title">Shared Files</h2>
+              <span id="filesCount" class="count-pill">0</span>
+            </div>
+            <button id="clearAllBtn" class="clay-btn clay-btn-danger clay-btn-sm" type="button" disabled>Clear All</button>
+          </div>
+
+          <div id="filesList" class="files-list"></div>
+        </section>
+
+        <section class="clay-panel panel-text-share" aria-labelledby="textHeading">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2 id="textHeading" class="panel-title">Text &amp; Link Share</h2>
+              <span id="messagesCount" class="count-pill">0</span>
+            </div>
+          </div>
+
+          <form id="textForm" class="text-compose">
+            <label for="textShareInput" class="sr-only">Message or link to share</label>
+            <textarea
+              id="textShareInput"
+              class="text-input"
+              maxlength="100000"
+              placeholder="Paste a link, OTP, or note to share across devices..."
+            ></textarea>
+            <div class="compose-footer">
+              <span class="muted-hint">Ctrl/Cmd + Enter to send</span>
+              <div class="compose-actions">
+                <button id="pasteSendBtn" class="clay-btn clay-btn-sm" type="button">Paste &amp; Send</button>
+                <button id="sendTextBtn" class="clay-btn clay-btn-violet clay-btn-sm" type="submit" disabled>Send</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="messagesFeed" class="messages-feed" aria-live="polite"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Full-Window Drag Overlay -->
+  <div id="globalDropOverlay" class="global-drop-overlay" hidden aria-hidden="true">
+    <div class="global-drop-card">
+      <div class="global-drop-inner">
+        <div id="dragMascotSlot" aria-hidden="true"></div>
+        <h2 id="globalDropTargetText">Drop to send to Everyone</h2>
+        <p>Release to transfer immediately</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Big QR & Connect Device Modal -->
+  <div id="qrModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div id="qrModalCard" class="modal-card">
+      <div id="qrMascotPerch" class="modal-mascot-perch" aria-hidden="true"></div>
+      <div class="modal-violet-zone">
+        <div class="clay-specular" aria-hidden="true"></div>
+        <button id="closeQrModalBtn" class="modal-close-btn" type="button" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <span class="micro-chip micro-chip-yellow sticker-float-rev">SCAN TO CONNECT</span>
+        <h2 id="qrModalTitle" class="qr-banner-title">Connect Another Device</h2>
+      </div>
+
+      <div class="modal-body">
+        <div class="qr-modal-frame">
+          <span class="qr-star-sticker" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+          </span>
+          <div id="qrModalContainer" style="width:100%;height:100%;" aria-label="QR code for connection URL"></div>
+        </div>
+
+        <p class="muted-hint" style="text-align:center;">
+          Room <strong id="qrRoomCodeText">Local Wi-Fi</strong> &bull; Scan with phone camera or open link:
+        </p>
+
+        <div class="modal-url-row">
+          <div id="lanUrlText" class="modal-url-box" tabindex="0">Loading URL...</div>
+          <button id="copyUrlBtn" class="clay-btn clay-btn-yellow" type="button">Copy Link</button>
+        </div>
+
+        <div class="modal-url-row" style="justify-content:center;">
+          <button id="showBannerBtn" class="clay-btn clay-btn-sm" type="button" hidden>Show Top QR Banner</button>
+        </div>
+
+        <form id="joinRoomForm" class="room-join-row">
+          <label for="roomInput" class="sr-only">Room code</label>
+          <input id="roomInput" class="room-input" type="text" maxlength="32" placeholder="Room code" autocomplete="off">
+          <button class="clay-btn clay-btn-sm" type="submit">Join</button>
+          <button id="newRoomBtn" class="clay-btn clay-btn-violet clay-btn-sm" type="button">New Room</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="lightboxModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div id="lightboxCard" class="modal-card lightbox-card">
+      <div class="panel-header">
+        <h2 id="lightboxTitle" class="panel-title" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Preview</h2>
+        <div style="display: flex; gap: 8px;">
+          <a id="lightboxDownloadBtn" class="clay-btn clay-btn-yellow clay-btn-sm" href="#" download>Download</a>
+          <button id="closeLightboxBtn" class="clay-btn clay-btn-sm" type="button">Close</button>
+        </div>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lightboxImg" class="lightbox-img" src="" alt="">
+      </div>
+    </div>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY_NAME = 'wifidrop_device_name';
+      const MAX_P2P_FILE_BYTES = 512 * 1024 * 1024;
+      const P2P_CHUNK_SIZE = 64 * 1024;
+      const P2P_HIGH_WATER = 512 * 1024;
+      const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const SAFE_PREVIEW_MIMES = new Set([
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp'
+      ]);
+
+      function normalizeRoom(raw) {
+        if (typeof raw !== 'string') return 'DEFAULT';
+        const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+        return cleaned || 'DEFAULT';
+      }
+
+      function generateRoomCode() {
+        let code = '';
+        for (let i = 0; i < 6; i += 1) {
+          code += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
+        }
+        return code;
+      }
+
+      function isLocalClientHost() {
+        const h = (window.location.hostname || '').toLowerCase();
+        if (!h || h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+        return /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+      }
+
+      function resolveInitialRoomId() {
+        const params = new URLSearchParams(window.location.search);
+        const raw = params.get('room');
+        if (raw && raw.trim()) {
+          return normalizeRoom(raw);
+        }
+        if (!isLocalClientHost()) {
+          const code = generateRoomCode();
+          try {
+            window.history.replaceState(null, '', '?room=' + encodeURIComponent(code));
+          } catch {
+            // Ignore history restrictions
+          }
+          return code;
+        }
+        return 'DEFAULT';
+      }
+
+      const state = {
+        ws: null,
+        clientId: '',
+        roomId: resolveInitialRoomId(),
+        deviceName: '',
+        devices: [],
+        files: [],
+        messages: [],
+        targetId: 'all',
+        lanUrl: '',
+        qrSvg: '',
+        bannerDismissed: false,
+        recentFileIds: new Set(),
+        deferredInstallPrompt: null,
+        clearConfirmTimer: null,
+        reconnectAttempt: 0,
+        reconnectTimer: null,
+        tempIdCounter: 0,
+        lastModalTrigger: null,
+        multiBatchCount: 0,
+        multiBatchTimer: null
+      };
+
+      const peers = new Map();
+
+      const el = {
+        connectionStatus: document.getElementById('connectionStatus'),
+        connectionLabel: document.getElementById('connectionLabel'),
+        deviceNameInput: document.getElementById('deviceNameInput'),
+        roomChipBtn: document.getElementById('roomChipBtn'),
+        roomChipLabel: document.getElementById('roomChipLabel'),
+        installAppBtn: document.getElementById('installAppBtn'),
+        openQrBtn: document.getElementById('openQrBtn'),
+        pairBanner: document.getElementById('pairBanner'),
+        qrMiniBtn: document.getElementById('qrMiniBtn'),
+        bannerUrlText: document.getElementById('bannerUrlText'),
+        localModeSticker: document.getElementById('localModeSticker'),
+        bannerCopyBtn: document.getElementById('bannerCopyBtn'),
+        bannerZoomBtn: document.getElementById('bannerZoomBtn'),
+        bannerHideBtn: document.getElementById('bannerHideBtn'),
+        devicesCount: document.getElementById('devicesCount'),
+        devicesList: document.getElementById('devicesList'),
+        uploadTargetHint: document.getElementById('uploadTargetHint'),
+        deviceDropHint: document.getElementById('deviceDropHint'),
+        dropzone: document.getElementById('dropzone'),
+        fileInput: document.getElementById('fileInput'),
+        uploadQueue: document.getElementById('uploadQueue'),
+        filesCount: document.getElementById('filesCount'),
+        clearAllBtn: document.getElementById('clearAllBtn'),
+        filesList: document.getElementById('filesList'),
+        messagesCount: document.getElementById('messagesCount'),
+        textForm: document.getElementById('textForm'),
+        textShareInput: document.getElementById('textShareInput'),
+        pasteSendBtn: document.getElementById('pasteSendBtn'),
+        sendTextBtn: document.getElementById('sendTextBtn'),
+        messagesFeed: document.getElementById('messagesFeed'),
+        globalDropOverlay: document.getElementById('globalDropOverlay'),
+        globalDropTargetText: document.getElementById('globalDropTargetText'),
+        dragMascotSlot: document.getElementById('dragMascotSlot'),
+        qrModal: document.getElementById('qrModal'),
+        qrModalCard: document.getElementById('qrModalCard'),
+        qrMascotPerch: document.getElementById('qrMascotPerch'),
+        closeQrModalBtn: document.getElementById('closeQrModalBtn'),
+        qrModalContainer: document.getElementById('qrModalContainer'),
+        qrRoomCodeText: document.getElementById('qrRoomCodeText'),
+        lanUrlText: document.getElementById('lanUrlText'),
+        copyUrlBtn: document.getElementById('copyUrlBtn'),
+        showBannerBtn: document.getElementById('showBannerBtn'),
+        joinRoomForm: document.getElementById('joinRoomForm'),
+        roomInput: document.getElementById('roomInput'),
+        newRoomBtn: document.getElementById('newRoomBtn'),
+        lightboxModal: document.getElementById('lightboxModal'),
+        lightboxCard: document.getElementById('lightboxCard'),
+        lightboxTitle: document.getElementById('lightboxTitle'),
+        lightboxImg: document.getElementById('lightboxImg'),
+        lightboxDownloadBtn: document.getElementById('lightboxDownloadBtn'),
+        closeLightboxBtn: document.getElementById('closeLightboxBtn'),
+        toastRegion: document.getElementById('toastRegion')
+      };
+
+      const isMobileClient = inferDeviceType() !== 'desktop';
+      if (isMobileClient) {
+        state.bannerDismissed = true;
+      }
+
+      if (!isLocalClientHost()) {
+        el.localModeSticker.hidden = true;
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        el.installAppBtn.hidden = false;
+      });
+
+      el.installAppBtn.addEventListener('click', async () => {
+        if (!state.deferredInstallPrompt) return;
+        state.deferredInstallPrompt.prompt();
+        try {
+          await state.deferredInstallPrompt.userChoice;
+        } catch {
+          // Ignore prompt cancellation
+        }
+        state.deferredInstallPrompt = null;
+        el.installAppBtn.hidden = true;
+      });
+
+      function nextTempId() {
+        state.tempIdCounter += 1;
+        return 'up-' + Date.now().toString(36) + '-' + state.tempIdCounter + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function inferDeviceType() {
+        const ua = navigator.userAgent || '';
+        if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) {
+          return 'tablet';
+        }
+        if (/Mobi|iPhone|iPod|Android|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+          return 'mobile';
+        }
+        return 'desktop';
+      }
+
+      function defaultDeviceName() {
+        const ua = navigator.userAgent || '';
+        if (/iPhone/i.test(ua)) return 'iPhone';
+        if (/iPad/i.test(ua)) return 'iPad';
+        if (/Android/i.test(ua)) return 'Android';
+        if (/Macintosh|Mac OS/i.test(ua)) return 'Mac';
+        if (/Windows/i.test(ua)) return 'Windows PC';
+        if (/Linux/i.test(ua)) return 'Linux PC';
+        return 'Device';
+      }
+
+      function sanitizeLocalName(raw) {
+        return String(raw || '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 40);
+      }
+
+      function getEffectiveSenderName() {
+        const inputVal = sanitizeLocalName(el.deviceNameInput.value);
+        if (inputVal) return inputVal;
+        if (state.deviceName) return state.deviceName;
+        return defaultDeviceName();
+      }
+
+      /* WiFi Buddy Mascot (DOM SVG builder — zero innerHTML) */
+      function createMascotSvg(mood, size) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        const w = size || 84;
+        const h = Math.round(w * 0.92);
+        svg.setAttribute('width', String(w));
+        svg.setAttribute('height', String(h));
+        svg.setAttribute('viewBox', '0 0 110 100');
+        svg.setAttribute('class', 'mascot-svg');
+        svg.setAttribute('aria-hidden', 'true');
+
+        const mk = (tag, attrs) => {
+          const node = document.createElementNS(ns, tag);
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, String(v));
+          }
+          return node;
+        };
+
+        // Wi-Fi arcs above yellow antenna
+        svg.append(
+          mk('path', { d: 'M42 15a20 20 0 0 1 26 0', fill: 'none', stroke: '#18181B', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+          mk('path', { d: 'M34 9a32 32 0 0 1 42 0', fill: 'none', stroke: '#7C3AED', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+          // Antenna stem & ball
+          mk('line', { x1: 55, y1: 24, x2: 55, y2: 36, stroke: '#18181B', 'stroke-width': 4, 'stroke-linecap': 'round' }),
+          mk('circle', { cx: 55, cy: 21, r: 6, fill: '#FACC15', stroke: '#18181B', 'stroke-width': 3 })
+        );
+
+        // Arms (raised when excited, calm when resting)
+        if (mood === 'excited') {
+          svg.append(
+            mk('path', { d: 'M24 58 C12 48, 12 36, 18 32', fill: 'none', stroke: '#18181B', 'stroke-width': 5, 'stroke-linecap': 'round' }),
+            mk('path', { d: 'M86 58 C98 48, 98 36, 92 32', fill: 'none', stroke: '#18181B', 'stroke-width': 5, 'stroke-linecap': 'round' })
+          );
+        } else {
+          svg.append(
+            mk('path', { d: 'M24 62 C15 64, 15 74, 21 76', fill: 'none', stroke: '#18181B', 'stroke-width': 5, 'stroke-linecap': 'round' }),
+            mk('path', { d: 'M86 62 C95 64, 95 74, 89 76', fill: 'none', stroke: '#18181B', 'stroke-width': 5, 'stroke-linecap': 'round' })
+          );
+        }
+
+        // Body (violet clay box + specular pill)
+        svg.append(
+          mk('rect', { x: 24, y: 36, width: 62, height: 52, rx: 18, fill: '#7C3AED', stroke: '#18181B', 'stroke-width': 3.5 }),
+          mk('rect', { x: 32, y: 41, width: 28, height: 5, rx: 2.5, fill: '#FFFFFF', 'fill-opacity': '0.28' }),
+          // Eyes
+          mk('circle', { cx: 43, cy: 58, r: 9.5, fill: '#FFFFFF', stroke: '#18181B', 'stroke-width': 2.5 }),
+          mk('circle', { cx: 67, cy: 58, r: 9.5, fill: '#FFFFFF', stroke: '#18181B', 'stroke-width': 2.5 }),
+          mk('circle', { cx: 43, cy: 58, r: 4.2, fill: '#18181B', class: 'mascot-pupil' }),
+          mk('circle', { cx: 67, cy: 58, r: 4.2, fill: '#18181B', class: 'mascot-pupil' }),
+          // Smile
+          mk('path', {
+            d: mood === 'excited' ? 'M46 73 Q55 82 64 73' : 'M48 74 Q55 79 62 74',
+            fill: 'none',
+            stroke: '#FFFFFF',
+            'stroke-width': 3,
+            'stroke-linecap': 'round'
+          })
+        );
+
+        return svg;
+      }
+
+      // Mount calm/excited mascots
+      el.dragMascotSlot.appendChild(createMascotSvg('excited', 92));
+      el.qrMascotPerch.appendChild(createMascotSvg('excited', 86));
+
+      // Cursor tracking for mascot pupils + desktop Big QR card 3D tilt
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const finePointerQuery = window.matchMedia('(pointer: fine)');
+
+      function handlePointerMove(e) {
+        if (reducedMotionQuery.matches || document.hidden) return;
+        const pupils = document.querySelectorAll('.mascot-pupil');
+        if (pupils.length > 0) {
+          const normX = Math.max(-1, Math.min(1, (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1));
+          const normY = Math.max(-1, Math.min(1, (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1));
+          const dx = (normX * 3.2).toFixed(2);
+          const dy = (normY * 3.2).toFixed(2);
+          pupils.forEach((p) => {
+            p.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+          });
+        }
+
+        if (!el.qrModal.hidden && finePointerQuery.matches) {
+          const rect = el.qrModalCard.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const relX = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+            const relY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+            const rotY = (relX * 7).toFixed(2);
+            const rotX = (-relY * 7).toFixed(2);
+            el.qrModalCard.style.transform = 'perspective(900px) rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
+          }
+        }
+      }
+
+      window.addEventListener('pointermove', handlePointerMove, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        document.body.classList.toggle('tab-hidden', document.hidden);
+        if (!document.hidden && (!state.ws || state.ws.readyState !== WebSocket.OPEN)) {
+          window.clearTimeout(state.reconnectTimer);
+          state.reconnectTimer = null;
+          state.reconnectAttempt = 0;
+          connectWebSocket();
+        }
+      });
+
+      function showToast(message, variant, actionSpec) {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (variant ? ' ' + variant : '');
+        const left = document.createElement('div');
+        left.className = 'toast-left';
+        const dot = document.createElement('span');
+        dot.className = 'toast-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message;
+        left.append(dot, textSpan);
+        toast.appendChild(left);
+
+        if (actionSpec && actionSpec.href) {
+          const link = document.createElement('a');
+          link.className = 'toast-action';
+          link.href = actionSpec.href;
+          link.setAttribute('download', actionSpec.filename || 'file');
+          link.textContent = actionSpec.label || 'Download';
+          toast.appendChild(link);
+        }
+
+        el.toastRegion.appendChild(toast);
+        window.setTimeout(() => {
+          toast.remove();
+        }, actionSpec ? 4800 : 2800);
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch {
+          ok = false;
+        }
+        ta.remove();
+        return ok;
+      }
+
+      async function copyText(text) {
+        if (!text) return false;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            return fallbackCopy(text);
+          }
+        }
+        return fallbackCopy(text);
+      }
+
+      function formatBytes(bytes) {
+        if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '0 B';
+        if (bytes < 1024) return bytes + ' B';
+        const units = ['KB', 'MB', 'GB', 'TB'];
+        let value = bytes / 1024;
+        let idx = 0;
+        while (value >= 1024 && idx < units.length - 1) {
+          value /= 1024;
+          idx += 1;
+        }
+        return value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2) + ' ' + units[idx];
+      }
+
+      function formatTime(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function getFileExtension(filename) {
+        const name = String(filename || '');
+        const idx = name.lastIndexOf('.');
+        if (idx <= 0 || idx === name.length - 1) return 'FILE';
+        return name.slice(idx + 1, idx + 6).toUpperCase();
+      }
+
+      function createSvgIcon(type) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2.4');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+
+        if (type === 'all') {
+          const c = document.createElementNS(ns, 'circle');
+          c.setAttribute('cx', '12');
+          c.setAttribute('cy', '12');
+          c.setAttribute('r', '9');
+          const p1 = document.createElementNS(ns, 'path');
+          p1.setAttribute('d', 'M3.6 9h16.8');
+          const p2 = document.createElementNS(ns, 'path');
+          p2.setAttribute('d', 'M3.6 15h16.8');
+          svg.append(c, p1, p2);
+        } else if (type === 'mobile') {
+          const rect = document.createElementNS(ns, 'rect');
+          rect.setAttribute('x', '6');
+          rect.setAttribute('y', '2');
+          rect.setAttribute('width', '12');
+          rect.setAttribute('height', '20');
+          rect.setAttribute('rx', '2');
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', '12');
+          line.setAttribute('y1', '18');
+          line.setAttribute('x2', '12.01');
+          line.setAttribute('y2', '18');
+          svg.append(rect, line);
+        } else if (type === 'tablet') {
+          const rect = document.createElementNS(ns, 'rect');
+          rect.setAttribute('x', '4');
+          rect.setAttribute('y', '2');
+          rect.setAttribute('width', '16');
+          rect.setAttribute('height', '20');
+          rect.setAttribute('rx', '2');
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', '12');
+          line.setAttribute('y1', '18');
+          line.setAttribute('x2', '12.01');
+          line.setAttribute('y2', '18');
+          svg.append(rect, line);
+        } else {
+          const rect = document.createElementNS(ns, 'rect');
+          rect.setAttribute('x', '2');
+          rect.setAttribute('y', '3');
+          rect.setAttribute('width', '20');
+          rect.setAttribute('height', '14');
+          rect.setAttribute('rx', '2');
+          const p1 = document.createElementNS(ns, 'line');
+          p1.setAttribute('x1', '8');
+          p1.setAttribute('y1', '21');
+          p1.setAttribute('x2', '16');
+          p1.setAttribute('y2', '21');
+          const p2 = document.createElementNS(ns, 'line');
+          p2.setAttribute('x1', '12');
+          p2.setAttribute('y1', '17');
+          p2.setAttribute('x2', '12');
+          p2.setAttribute('y2', '21');
+          svg.append(rect, p1, p2);
+        }
+        return svg;
+      }
+
+      function renderQrInto(container, svgMarkup) {
+        container.textContent = '';
+        if (typeof svgMarkup !== 'string' || !svgMarkup.trim()) return;
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgMarkup, 'image/svg+xml');
+        const root = doc.documentElement;
+        if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+          return;
+        }
+        root.querySelectorAll('script, foreignObject').forEach((node) => node.remove());
+        container.appendChild(document.importNode(root, true));
+      }
+
+      function syncPairingVisibility() {
+        el.pairBanner.hidden = state.bannerDismissed;
+        el.showBannerBtn.hidden = !state.bannerDismissed;
+      }
+
+      function syncRoomUi() {
+        const isDefault = state.roomId === 'DEFAULT';
+        el.roomChipLabel.textContent = isDefault ? 'Room: Local' : 'Room: ' + state.roomId;
+        el.qrRoomCodeText.textContent = isDefault ? 'Local Wi-Fi' : state.roomId;
+        el.roomInput.value = isDefault ? '' : state.roomId;
+      }
+
+      async function loadServerInfo() {
+        syncRoomUi();
+        try {
+          const query = state.roomId === 'DEFAULT' ? '' : '?room=' + encodeURIComponent(state.roomId);
+          const res = await fetch('/api/info' + query, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          state.lanUrl = data.url || window.location.origin;
+          state.qrSvg = data.qrSvg || '';
+          el.lanUrlText.textContent = state.lanUrl;
+          el.bannerUrlText.textContent = state.lanUrl;
+          renderQrInto(el.qrMiniBtn, state.qrSvg);
+          renderQrInto(el.qrModalContainer, state.qrSvg);
+        } catch {
+          el.lanUrlText.textContent = window.location.href;
+          el.bannerUrlText.textContent = window.location.href;
+        }
+      }
+
+      /* Focus-trapped Accessible Modals */
+      function getFocusableIn(container) {
+        return Array.from(
+          container.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])')
+        ).filter((node) => !node.hidden && node.offsetParent !== null);
+      }
+
+      function trapModalFocus(modalEl, e) {
+        if (e.key !== 'Tab') return;
+        const focusables = getFocusableIn(modalEl);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+
+      function setQrModalOpen(open, triggerEl) {
+        if (open) {
+          state.lastModalTrigger = triggerEl || document.activeElement;
+          syncRoomUi();
+          syncPairingVisibility();
+          el.qrModalCard.style.transform = '';
+          el.qrModal.hidden = false;
+          el.closeQrModalBtn.focus();
+        } else {
+          el.qrModal.hidden = true;
+          el.qrModalCard.style.transform = '';
+          if (state.lastModalTrigger && typeof state.lastModalTrigger.focus === 'function') {
+            state.lastModalTrigger.focus();
+          }
+          state.lastModalTrigger = null;
+        }
+      }
+
+      function openLightbox(file, triggerEl) {
+        state.lastModalTrigger = triggerEl || document.activeElement;
+        const src = file.isP2P && file.blobUrl
+          ? file.blobUrl
+          : '/api/files/' + encodeURIComponent(file.id) + '?preview=1&room=' + encodeURIComponent(state.roomId);
+        const dl = file.isP2P && file.blobUrl
+          ? file.blobUrl
+          : '/api/files/' + encodeURIComponent(file.id) + '?room=' + encodeURIComponent(state.roomId);
+        el.lightboxTitle.textContent = file.name || 'Preview';
+        el.lightboxImg.src = src;
+        el.lightboxImg.alt = file.name || 'Image preview';
+        el.lightboxDownloadBtn.href = dl;
+        el.lightboxDownloadBtn.setAttribute('download', file.name || 'file');
+        el.lightboxModal.hidden = false;
+        el.closeLightboxBtn.focus();
+      }
+
+      function closeLightbox() {
+        el.lightboxModal.hidden = true;
+        el.lightboxImg.src = '';
+        if (state.lastModalTrigger && typeof state.lastModalTrigger.focus === 'function') {
+          state.lastModalTrigger.focus();
+        }
+        state.lastModalTrigger = null;
+      }
+
+      function setConnectionState(mode, label) {
+        const wasConnected = el.connectionStatus.classList.contains('connected');
+        el.connectionStatus.classList.remove('connected', 'reconnecting', 'disconnected', 'burst-pop');
+        el.connectionStatus.classList.add(mode);
+        el.connectionLabel.textContent = label;
+        if (mode === 'connected' && !wasConnected && !reducedMotionQuery.matches) {
+          void el.connectionStatus.offsetWidth;
+          el.connectionStatus.classList.add('burst-pop');
+        }
+      }
+
+      function reconcileTargetWithDevices() {
+        if (state.targetId === 'all') return;
+        const exists = state.devices.some((d) => d.id === state.targetId && d.id !== state.clientId && !d.offline);
+        if (!exists) {
+          state.targetId = 'all';
+        }
+      }
+
+      function getTargetLabel() {
+        if (state.targetId === 'all') return 'Everyone';
+        const target = state.devices.find((d) => d.id === state.targetId);
+        return target ? target.name : 'Private device';
+      }
+
+      function updateTargetHint() {
+        const label = getTargetLabel();
+        el.uploadTargetHint.textContent = 'Target: ' + label;
+        el.globalDropTargetText.textContent = 'Drop to send to ' + label;
+      }
+
+      function renderDevices() {
+        reconcileTargetWithDevices();
+        el.devicesCount.textContent = String(state.devices.length);
+        updateTargetHint();
+        syncPairingVisibility();
+
+        el.devicesList.textContent = '';
+
+        // "Everyone" target pill
+        const allPill = document.createElement('button');
+        allPill.type = 'button';
+        allPill.className = 'device-pill' + (state.targetId === 'all' ? ' is-target' : '');
+        allPill.setAttribute('role', 'listitem');
+        allPill.setAttribute('aria-pressed', state.targetId === 'all' ? 'true' : 'false');
+        allPill.append(createSvgIcon('all'));
+        const allName = document.createElement('span');
+        allName.className = 'device-name';
+        allName.textContent = 'Everyone';
+        allPill.appendChild(allName);
+        allPill.addEventListener('click', () => {
+          state.targetId = 'all';
+          renderDevices();
+        });
+        el.devicesList.appendChild(allPill);
+
+        for (const dev of state.devices) {
+          const isSelf = dev.id === state.clientId;
+          const isOffline = Boolean(dev.offline);
+          const isTarget = !isSelf && !isOffline && state.targetId === dev.id;
+
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className =
+            'device-pill' +
+            (isSelf ? ' is-self' : '') +
+            (isOffline ? ' is-offline' : '') +
+            (isTarget ? ' is-target' : '');
+          pill.setAttribute('role', 'listitem');
+
+          if (isSelf || isOffline) {
+            pill.setAttribute('aria-disabled', 'true');
+            pill.title = isSelf ? 'This device' : (dev.name + ' is offline');
+          } else {
+            pill.setAttribute('aria-pressed', isTarget ? 'true' : 'false');
+            pill.title = isTarget ? 'Click to target Everyone' : 'Tap to target ' + dev.name + ' (or drop files here)';
+            pill.addEventListener('click', () => {
+              state.targetId = (state.targetId === dev.id) ? 'all' : dev.id;
+              renderDevices();
+            });
+            pill.addEventListener('dragover', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              pill.classList.add('drop-hover');
+              el.deviceDropHint.textContent = 'Drop to send to ' + (dev.name || 'device');
+              el.globalDropTargetText.textContent = 'Drop to send to ' + (dev.name || 'device');
+            });
+            pill.addEventListener('dragleave', () => {
+              pill.classList.remove('drop-hover');
+              el.deviceDropHint.textContent = 'Tap a device to send privately, or drop files directly onto any device pill.';
+              updateTargetHint();
+            });
+            pill.addEventListener('drop', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              pill.classList.remove('drop-hover');
+              el.deviceDropHint.textContent = 'Tap a device to send privately, or drop files directly onto any device pill.';
+              dragDepth = 0;
+              el.globalDropOverlay.hidden = true;
+              updateTargetHint();
+              if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFilesSelected(e.dataTransfer.files, dev.id);
+              }
+            });
+          }
+
+          const icon = createSvgIcon(dev.deviceType || 'desktop');
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'device-name';
+          nameSpan.textContent = dev.name || 'Device';
+          pill.append(icon, nameSpan);
+
+          if (isSelf) {
+            const youChip = document.createElement('span');
+            youChip.className = 'pill-chip pill-chip-yellow';
+            youChip.textContent = 'YOU';
+            pill.appendChild(youChip);
+          } else if (isOffline) {
+            const offChip = document.createElement('span');
+            offChip.className = 'pill-chip';
+            offChip.textContent = 'offline';
+            pill.appendChild(offChip);
+          } else {
+            const peerEntry = peers.get(dev.id);
+            if (peerEntry && peerEntry.dc && peerEntry.dc.readyState === 'open') {
+              const p2pChip = document.createElement('span');
+              p2pChip.className = 'pill-chip pill-chip-violet';
+              p2pChip.textContent = 'P2P';
+              pill.appendChild(p2pChip);
+            }
+          }
+
+          el.devicesList.appendChild(pill);
+        }
+      }
+
+      async function shareFileNative(file) {
+        const url = file.isP2P && file.blobUrl
+          ? file.blobUrl
+          : '/api/files/' + encodeURIComponent(file.id) + '?room=' + encodeURIComponent(state.roomId);
+        try {
+          const res = await fetch(url);
+          const blob = await res.blob();
+          const shareFile = new File([blob], file.name || 'file', { type: file.mime || blob.type || 'application/octet-stream' });
+          if (navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+            await navigator.share({ files: [shareFile], title: file.name });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        window.location.href = url;
+      }
+
+      function renderFiles() {
+        el.filesCount.textContent = String(state.files.length);
+        el.clearAllBtn.disabled = state.files.length === 0;
+        el.filesList.textContent = '';
+
+        if (state.files.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.appendChild(createMascotSvg('calm', 64));
+          const msg = document.createElement('span');
+          msg.textContent = 'No shared files yet. Drop or select a file to share.';
+          empty.appendChild(msg);
+          el.filesList.appendChild(empty);
+          return;
+        }
+
+        const sorted = [...state.files].sort((a, b) => {
+          return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+
+        const tileVariants = ['', ' variant-yellow', ' variant-white'];
+
+        sorted.forEach((file, idx) => {
+          const card = document.createElement('article');
+          card.className = 'file-row' + (state.recentFileIds.has(file.id) ? ' is-new' : '');
+
+          const isPreviewable = SAFE_PREVIEW_MIMES.has(file.mime);
+          const thumbBox = document.createElement(isPreviewable ? 'button' : 'div');
+          thumbBox.className =
+            'file-thumb-box' +
+            (isPreviewable ? ' file-thumb-btn' : tileVariants[idx % tileVariants.length]);
+
+          if (isPreviewable) {
+            thumbBox.type = 'button';
+            thumbBox.setAttribute('aria-label', 'Preview ' + (file.name || 'image'));
+            const img = document.createElement('img');
+            img.className = 'file-thumb';
+            img.src = file.isP2P && file.blobUrl
+              ? file.blobUrl
+              : '/api/files/' + encodeURIComponent(file.id) + '?preview=1&room=' + encodeURIComponent(state.roomId);
+            img.alt = '';
+            img.loading = 'lazy';
+            thumbBox.appendChild(img);
+            thumbBox.addEventListener('click', () => openLightbox(file, thumbBox));
+          } else {
+            const ext = document.createElement('span');
+            ext.className = 'file-ext-badge';
+            ext.textContent = getFileExtension(file.name);
+            thumbBox.appendChild(ext);
+          }
+
+          const info = document.createElement('div');
+          info.className = 'file-info';
+
+          const nameEl = document.createElement('div');
+          nameEl.className = 'file-name';
+          nameEl.textContent = file.name || 'file';
+          nameEl.title = file.name || 'file';
+
+          const meta = document.createElement('div');
+          meta.className = 'file-meta';
+
+          const parts = [formatBytes(file.size), getFileExtension(file.name)];
+          const timeStr = formatTime(file.createdAt);
+          if (timeStr) parts.push(timeStr);
+          parts.push('by ' + (file.sender || 'Anonymous'));
+
+          const summarySpan = document.createElement('span');
+          summarySpan.textContent = parts.join(' \u2022 ');
+          meta.appendChild(summarySpan);
+
+          if (file.isP2P) {
+            const p2pBadge = document.createElement('span');
+            p2pBadge.className = 'pill-chip pill-chip-violet';
+            p2pBadge.textContent = 'P2P Direct';
+            meta.appendChild(p2pBadge);
+          }
+
+          if (file.targetId && file.targetId !== 'all') {
+            const badge = document.createElement('span');
+            badge.className = 'pill-chip pill-chip-yellow';
+            badge.textContent =
+              file.senderId && file.senderId === state.clientId
+                ? 'Private \u2192 ' + (file.targetName || 'Device')
+                : 'Private to you';
+            meta.appendChild(badge);
+          }
+
+          info.append(nameEl, meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'file-actions';
+
+          const fileUrl = file.isP2P && file.blobUrl
+            ? file.blobUrl
+            : '/api/files/' + encodeURIComponent(file.id) + '?room=' + encodeURIComponent(state.roomId);
+
+          const dlLink = document.createElement('a');
+          dlLink.className = 'clay-btn clay-btn-yellow clay-btn-sm';
+          dlLink.href = fileUrl;
+          dlLink.setAttribute('download', file.name || 'file');
+          dlLink.textContent = 'Download';
+          actions.appendChild(dlLink);
+
+          if (!file.isP2P) {
+            const copyFileBtn = document.createElement('button');
+            copyFileBtn.type = 'button';
+            copyFileBtn.className = 'clay-btn clay-btn-sm';
+            copyFileBtn.textContent = 'Copy Link';
+            copyFileBtn.addEventListener('click', async () => {
+              const absUrl = window.location.origin + fileUrl;
+              const ok = await copyText(absUrl);
+              if (ok) {
+                copyFileBtn.textContent = 'Copied!';
+                showToast('File link copied');
+                window.setTimeout(() => {
+                  copyFileBtn.textContent = 'Copy Link';
+                }, 2000);
+              } else {
+                showToast('Could not copy link', 'error');
+              }
+            });
+            actions.appendChild(copyFileBtn);
+          }
+
+          if (isMobileClient && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+            const shareBtn = document.createElement('button');
+            shareBtn.type = 'button';
+            shareBtn.className = 'clay-btn clay-btn-sm';
+            shareBtn.textContent = 'Share';
+            shareBtn.addEventListener('click', () => shareFileNative(file));
+            actions.appendChild(shareBtn);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'clay-btn clay-btn-danger clay-btn-sm';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => deleteSingleFile(file.id, delBtn));
+          actions.appendChild(delBtn);
+
+          card.append(thumbBox, info, actions);
+          el.filesList.appendChild(card);
+        });
+      }
+
+      function upsertFile(file, fromPeer = false) {
+        if (!file || !file.id) return;
+        const idx = state.files.findIndex((f) => f.id === file.id);
+        const isNew = idx < 0;
+        if (idx >= 0) {
+          state.files[idx] = file;
+        } else {
+          state.files.unshift(file);
+        }
+        if (isNew && fromPeer && file.senderId !== state.clientId) {
+          state.recentFileIds.add(file.id);
+          showToast((file.sender || 'Device') + ' sent ' + (file.name || 'a file'), 'success', {
+            label: 'Download',
+            href: file.isP2P && file.blobUrl
+              ? file.blobUrl
+              : '/api/files/' + encodeURIComponent(file.id) + '?room=' + encodeURIComponent(state.roomId),
+            filename: file.name || 'file'
+          });
+        }
+        renderFiles();
+      }
+
+      function removeFileById(id) {
+        state.recentFileIds.delete(id);
+        const removed = state.files.find((f) => f.id === id);
+        if (removed && removed.blobUrl) {
+          try {
+            URL.revokeObjectURL(removed.blobUrl);
+          } catch {
+            // Ignore revoke errors
+          }
+        }
+        const next = state.files.filter((f) => f.id !== id);
+        if (next.length !== state.files.length) {
+          state.files = next;
+          renderFiles();
+        }
+      }
+
+      async function deleteSingleFile(id, btn) {
+        const target = state.files.find((f) => f.id === id);
+        if (target && target.isP2P) {
+          removeFileById(id);
+          showToast('File deleted');
+          return;
+        }
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch(
+            '/api/files/' + encodeURIComponent(id) + '?room=' + encodeURIComponent(state.roomId),
+            { method: 'DELETE' }
+          );
+          if (!res.ok && res.status !== 404) throw new Error('Delete failed');
+          removeFileById(id);
+          showToast('File deleted');
+        } catch {
+          if (btn) btn.disabled = false;
+          showToast('Failed to delete file', 'error');
+        }
+      }
+
+      async function clearAllFiles() {
+        if (el.clearAllBtn.dataset.confirm !== 'true') {
+          el.clearAllBtn.dataset.confirm = 'true';
+          el.clearAllBtn.textContent = 'Confirm Clear?';
+          window.clearTimeout(state.clearConfirmTimer);
+          state.clearConfirmTimer = window.setTimeout(() => {
+            el.clearAllBtn.dataset.confirm = 'false';
+            el.clearAllBtn.textContent = 'Clear All';
+          }, 3000);
+          return;
+        }
+
+        window.clearTimeout(state.clearConfirmTimer);
+        el.clearAllBtn.dataset.confirm = 'false';
+        el.clearAllBtn.textContent = 'Clear All';
+        el.clearAllBtn.disabled = true;
+
+        try {
+          const res = await fetch('/api/files?room=' + encodeURIComponent(state.roomId), { method: 'DELETE' });
+          if (!res.ok) throw new Error('Clear failed');
+          for (const f of state.files) {
+            if (f && f.blobUrl) {
+              try {
+                URL.revokeObjectURL(f.blobUrl);
+              } catch {
+                // Ignore
+              }
+            }
+          }
+          state.files = [];
+          state.recentFileIds.clear();
+          renderFiles();
+          showToast('All shared files cleared');
+        } catch {
+          renderFiles();
+          showToast('Failed to clear files', 'error');
+        }
+      }
+
+      function appendFormattedText(container, text) {
+        const str = String(text || '');
+        const urlRegex = /(https?:\/\/[^\s<>"'`]+)/g;
+        let lastIdx = 0;
+        let match;
+        const detectedUrls = [];
+
+        const appendWithOtpChips = (segment) => {
+          const otpRegex = /\b([0-9]{4,8}|[A-Z0-9]{4,8})\b/g;
+          let otpLast = 0;
+          let m;
+          while ((m = otpRegex.exec(segment)) !== null) {
+            const token = m[1];
+            const isOtpLike = /\d/.test(token) && (segment.trim() === token || /\b(otp|code|pin|pass|token)\b/i.test(str) || /^\d{4,8}$/.test(token));
+            if (!isOtpLike) continue;
+            if (m.index > otpLast) {
+              container.appendChild(document.createTextNode(segment.slice(otpLast, m.index)));
+            }
+            const chip = document.createElement('span');
+            chip.className = 'otp-chip';
+            chip.textContent = token;
+            container.appendChild(chip);
+            otpLast = m.index + token.length;
+          }
+          if (otpLast < segment.length) {
+            container.appendChild(document.createTextNode(segment.slice(otpLast)));
+          }
+        };
+
+        while ((match = urlRegex.exec(str)) !== null) {
+          if (match.index > lastIdx) {
+            appendWithOtpChips(str.slice(lastIdx, match.index));
+          }
+          const rawUrl = match[0];
+          const trimmedMatch = rawUrl.match(/^(.*?)([.,!?;:)\]]*)$/);
+          const cleanUrl = trimmedMatch ? trimmedMatch[1] : rawUrl;
+          const trailing = trimmedMatch ? trimmedMatch[2] : '';
+
+          let validHref = '';
+          try {
+            const parsed = new URL(cleanUrl);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+              validHref = parsed.href;
+            }
+          } catch {
+            validHref = '';
+          }
+
+          if (validHref) {
+            detectedUrls.push(validHref);
+            const a = document.createElement('a');
+            a.className = 'msg-link';
+            a.href = validHref;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = cleanUrl;
+            container.appendChild(a);
+            if (trailing) {
+              container.appendChild(document.createTextNode(trailing));
+            }
+          } else {
+            appendWithOtpChips(rawUrl);
+          }
+
+          lastIdx = match.index + rawUrl.length;
+        }
+
+        if (lastIdx < str.length) {
+          appendWithOtpChips(str.slice(lastIdx));
+        }
+
+        return detectedUrls;
+      }
+
+      function mergeMessages(incomingList) {
+        const byId = new Map();
+        for (const msg of state.messages) {
+          if (msg && msg.id) byId.set(msg.id, msg);
+        }
+        if (Array.isArray(incomingList)) {
+          for (const msg of incomingList) {
+            if (msg && msg.id) byId.set(msg.id, msg);
+          }
+        }
+        state.messages = Array.from(byId.values()).sort((a, b) => {
+          return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+        });
+      }
+
+      function addMessage(msg, fromPeer = false) {
+        if (!msg || !msg.id) return;
+        const existed = state.messages.some((m) => m.id === msg.id);
+        mergeMessages([msg]);
+        if (!existed && fromPeer && msg.senderId !== state.clientId) {
+          showToast('New text from ' + (msg.senderName || 'Device'));
+        }
+        renderMessages();
+      }
+
+      function renderMessages() {
+        el.messagesCount.textContent = String(state.messages.length);
+        el.messagesFeed.textContent = '';
+
+        if (state.messages.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.appendChild(createMascotSvg('calm', 64));
+          const txt = document.createElement('span');
+          txt.textContent = 'No shared text or links yet.';
+          empty.appendChild(txt);
+          el.messagesFeed.appendChild(empty);
+          return;
+        }
+
+        const newestFirst = [...state.messages].reverse();
+
+        for (const msg of newestFirst) {
+          const card = document.createElement('article');
+          card.className = 'msg-row';
+
+          const header = document.createElement('div');
+          header.className = 'msg-header';
+
+          const senderRow = document.createElement('div');
+          senderRow.className = 'msg-sender-row';
+
+          const senderEl = document.createElement('span');
+          senderEl.className = 'msg-sender';
+          senderEl.textContent = msg.senderName || 'Anonymous';
+          senderRow.appendChild(senderEl);
+
+          const timeStr = formatTime(msg.createdAt);
+          if (timeStr) {
+            const timeEl = document.createElement('span');
+            timeEl.textContent = '\u2022 ' + timeStr;
+            senderRow.appendChild(timeEl);
+          }
+
+          if (msg.targetId && msg.targetId !== 'all') {
+            const badge = document.createElement('span');
+            badge.className = 'pill-chip pill-chip-yellow';
+            if (msg.senderId && msg.senderId === state.clientId) {
+              const targetDev = state.devices.find((d) => d.id === msg.targetId);
+              badge.textContent = 'Private \u2192 ' + (targetDev ? targetDev.name : 'Device');
+            } else {
+              badge.textContent = 'Private to you';
+            }
+            senderRow.appendChild(badge);
+          }
+
+          const body = document.createElement('p');
+          body.className = 'msg-body';
+          const urls = appendFormattedText(body, msg.text);
+
+          const actions = document.createElement('div');
+          actions.className = 'msg-actions';
+
+          if (urls.length > 0) {
+            const openLink = document.createElement('a');
+            openLink.className = 'clay-btn clay-btn-yellow clay-btn-sm';
+            openLink.href = urls[0];
+            openLink.target = '_blank';
+            openLink.rel = 'noopener noreferrer';
+            openLink.textContent = 'Open';
+            actions.appendChild(openLink);
+          }
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'clay-btn clay-btn-sm';
+          copyBtn.textContent = 'Copy';
+          copyBtn.addEventListener('click', async () => {
+            const ok = await copyText(msg.text);
+            if (ok) {
+              copyBtn.textContent = 'Copied!';
+              showToast('Copied text to clipboard');
+              window.setTimeout(() => {
+                copyBtn.textContent = 'Copy';
+              }, 2000);
+            } else {
+              showToast('Could not copy text', 'error');
+            }
+          });
+          actions.appendChild(copyBtn);
+
+          header.append(senderRow, actions);
+          card.append(header, body);
+          el.messagesFeed.appendChild(card);
+        }
+      }
+
+      function createUploadQueueItem(fileName) {
+        const tempId = nextTempId();
+        const item = document.createElement('div');
+        item.className = 'upload-item';
+        item.dataset.uploadId = tempId;
+
+        const top = document.createElement('div');
+        top.className = 'upload-top';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'upload-name';
+        nameEl.textContent = fileName || 'file';
+
+        const actions = document.createElement('div');
+        actions.className = 'upload-actions';
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'clay-btn clay-btn-yellow clay-btn-sm';
+        retryBtn.textContent = 'Retry';
+        retryBtn.hidden = true;
+
+        const actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        actionBtn.className = 'clay-btn clay-btn-danger clay-btn-sm';
+        actionBtn.textContent = 'Cancel';
+
+        actions.append(retryBtn, actionBtn);
+        top.append(nameEl, actions);
+
+        const track = document.createElement('div');
+        track.className = 'progress-track';
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-valuemin', '0');
+        track.setAttribute('aria-valuemax', '100');
+        track.setAttribute('aria-valuenow', '0');
+        track.setAttribute('aria-label', 'Upload progress for ' + (fileName || 'file'));
+        const fill = document.createElement('div');
+        fill.className = 'progress-fill';
+        track.appendChild(fill);
+
+        const stats = document.createElement('div');
+        stats.className = 'upload-stats';
+        const statusSpan = document.createElement('span');
+        statusSpan.textContent = 'Starting...';
+        const rateSpan = document.createElement('span');
+        rateSpan.textContent = '0%';
+        stats.append(statusSpan, rateSpan);
+
+        item.append(top, track, stats);
+        el.uploadQueue.prepend(item);
+
+        return { item, track, fill, statusSpan, rateSpan, retryBtn, actionBtn };
+      }
+
+      function closePeer(peerId) {
+        const entry = peers.get(peerId);
+        if (!entry) return;
+        peers.delete(peerId);
+        try {
+          if (entry.dc) entry.dc.close();
+        } catch {
+          // Ignore
+        }
+        try {
+          if (entry.pc) entry.pc.close();
+        } catch {
+          // Ignore
+        }
+      }
+
+      function closeAllPeers() {
+        for (const peerId of Array.from(peers.keys())) {
+          closePeer(peerId);
+        }
+      }
+
+      function sendSignal(toId, signal) {
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+        state.ws.send(JSON.stringify({ type: 'rtc-signal', to: toId, signal }));
+      }
+
+      function wireDataChannel(peerId, entry, dc) {
+        entry.dc = dc;
+        dc.binaryType = 'arraybuffer';
+        dc.bufferedAmountLowThreshold = P2P_HIGH_WATER / 2;
+
+        let activeIncomingId = null;
+
+        dc.addEventListener('open', () => renderDevices());
+        dc.addEventListener('close', () => {
+          if (entry.dc === dc) entry.dc = null;
+          renderDevices();
+        });
+        dc.addEventListener('error', () => {
+          if (entry.dc === dc) entry.dc = null;
+          renderDevices();
+        });
+
+        dc.addEventListener('message', (event) => {
+          if (typeof event.data === 'string') {
+            let ctrl;
+            try {
+              ctrl = JSON.parse(event.data);
+            } catch {
+              return;
+            }
+            if (!ctrl || typeof ctrl !== 'object') return;
+
+            if (ctrl.t === 'file-start' && ctrl.id) {
+              const transferId = String(ctrl.id);
+              activeIncomingId = transferId;
+              const ui = createUploadQueueItem('Receiving: ' + (ctrl.name || 'file'));
+              ui.actionBtn.hidden = true;
+              ui.statusSpan.textContent = 'P2P Receiving...';
+              entry.incoming.set(transferId, {
+                meta: ctrl,
+                chunks: [],
+                received: 0,
+                startedAt: performance.now(),
+                ui
+              });
+              return;
+            }
+
+            if (ctrl.t === 'file-abort' && ctrl.id) {
+              const transferId = String(ctrl.id);
+              const rec = entry.incoming.get(transferId);
+              if (rec) {
+                rec.ui.item.remove();
+                entry.incoming.delete(transferId);
+              }
+              if (activeIncomingId === transferId) activeIncomingId = null;
+              return;
+            }
+
+            if (ctrl.t === 'file-end' && ctrl.id) {
+              const transferId = String(ctrl.id);
+              const rec = entry.incoming.get(transferId);
+              if (!rec) return;
+              entry.incoming.delete(transferId);
+              if (activeIncomingId === transferId) activeIncomingId = null;
+
+              const blob = new Blob(rec.chunks, { type: rec.meta.mime || 'application/octet-stream' });
+              const blobUrl = URL.createObjectURL(blob);
+              rec.ui.item.classList.add('done');
+              rec.ui.track.setAttribute('aria-valuenow', '100');
+              rec.ui.fill.style.width = '100%';
+              rec.ui.statusSpan.textContent = 'P2P Received!';
+              rec.ui.rateSpan.textContent = '100%';
+              window.setTimeout(() => rec.ui.item.remove(), 2200);
+
+              upsertFile({
+                id: 'p2p-' + transferId,
+                name: rec.meta.name || 'file',
+                size: blob.size,
+                mime: rec.meta.mime || 'application/octet-stream',
+                sender: rec.meta.sender || 'Peer',
+                senderId: peerId,
+                targetId: rec.meta.targetId || 'all',
+                targetName: getEffectiveSenderName(),
+                createdAt: new Date().toISOString(),
+                isP2P: true,
+                blobUrl
+              }, true);
+            }
+            return;
+          }
+
+          if (event.data instanceof ArrayBuffer && activeIncomingId) {
+            const rec = entry.incoming.get(activeIncomingId);
+            if (!rec) return;
+            rec.chunks.push(event.data);
+            rec.received += event.data.byteLength;
+            const total = Number(rec.meta.size) || 0;
+            if (total > 0) {
+              const pct = Math.min(100, Math.round((rec.received / total) * 100));
+              const elapsedSec = Math.max(0.05, (performance.now() - rec.startedAt) / 1000);
+              const mbPerSec = (rec.received / (1024 * 1024)) / elapsedSec;
+              rec.ui.track.setAttribute('aria-valuenow', String(pct));
+              rec.ui.fill.style.width = pct + '%';
+              rec.ui.rateSpan.textContent = pct + '% \u2022 ' + mbPerSec.toFixed(1) + ' MB/s';
+            }
+          }
+        });
+      }
+
+      function ensurePeer(peerId) {
+        if (typeof RTCPeerConnection !== 'function') return null;
+        if (peers.has(peerId)) return peers.get(peerId);
+
+        const pc = new RTCPeerConnection({
+          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+        });
+        const entry = { pc, dc: null, iceQueue: [], incoming: new Map(), makingOffer: false };
+        peers.set(peerId, entry);
+
+        pc.addEventListener('icecandidate', (e) => {
+          if (e.candidate) {
+            sendSignal(peerId, { candidate: e.candidate });
+          }
+        });
+
+        pc.addEventListener('connectionstatechange', () => {
+          if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+            closePeer(peerId);
+            renderDevices();
+          }
+        });
+
+        pc.addEventListener('datachannel', (e) => {
+          wireDataChannel(peerId, entry, e.channel);
+        });
+
+        if (state.clientId && state.clientId < peerId) {
+          const dc = pc.createDataChannel('wifidrop', { ordered: true });
+          wireDataChannel(peerId, entry, dc);
+          entry.makingOffer = true;
+          pc.createOffer()
+            .then((offer) => pc.setLocalDescription(offer))
+            .then(() => {
+              if (pc.localDescription) {
+                sendSignal(peerId, { sdp: pc.localDescription });
+              }
+            })
+            .catch(() => {})
+            .finally(() => {
+              entry.makingOffer = false;
+            });
+        }
+
+        return entry;
+      }
+
+      function syncPeers(devices) {
+        if (!state.clientId || typeof RTCPeerConnection !== 'function') return;
+        const activeIds = new Set(devices.map((d) => d.id).filter((id) => id && id !== state.clientId && !d.offline));
+        for (const existingId of Array.from(peers.keys())) {
+          if (!activeIds.has(existingId)) {
+            closePeer(existingId);
+          }
+        }
+        for (const peerId of activeIds) {
+          ensurePeer(peerId);
+        }
+      }
+
+      async function handleRtcSignal(fromId, signal) {
+        if (!fromId || !signal || typeof RTCPeerConnection !== 'function') return;
+        const entry = ensurePeer(fromId);
+        if (!entry) return;
+        const { pc } = entry;
+
+        try {
+          if (signal.sdp) {
+            const polite = state.clientId > fromId;
+            const offerCollision =
+              signal.sdp.type === 'offer' && (entry.makingOffer || pc.signalingState !== 'stable');
+            if (offerCollision && !polite) {
+              return;
+            }
+            await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+            while (entry.iceQueue.length > 0) {
+              const cand = entry.iceQueue.shift();
+              await pc.addIceCandidate(cand).catch(() => {});
+            }
+            if (signal.sdp.type === 'offer') {
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              if (pc.localDescription) {
+                sendSignal(fromId, { sdp: pc.localDescription });
+              }
+            }
+          } else if (signal.candidate) {
+            const cand = new RTCIceCandidate(signal.candidate);
+            if (pc.remoteDescription && pc.remoteDescription.type) {
+              await pc.addIceCandidate(cand).catch(() => {});
+            } else {
+              entry.iceQueue.push(cand);
+            }
+          }
+        } catch {
+          // Transient error; HTTP relay fallback stays available
+        }
+      }
+
+      function recordSendSummaryToast(targetId, singleFileName) {
+        state.multiBatchCount += 1;
+        window.clearTimeout(state.multiBatchTimer);
+        const countNow = state.multiBatchCount;
+        const targetName = targetId === 'all' ? 'Everyone' : (state.devices.find((d) => d.id === targetId)?.name || 'device');
+        state.multiBatchTimer = window.setTimeout(() => {
+          const msg = state.multiBatchCount > 1
+            ? state.multiBatchCount + ' files sent to ' + targetName
+            : 'Sent ' + (singleFileName || 'file') + ' to ' + targetName;
+          state.multiBatchCount = 0;
+          showToast(msg);
+        }, countNow > 1 ? 350 : 50);
+      }
+
+      async function sendFileViaP2P(file, peerIds, targetId) {
+        const ui = createUploadQueueItem(file.name);
+        const transferId = nextTempId();
+        const senderName = getEffectiveSenderName();
+        const channels = peerIds
+          .map((id) => peers.get(id)?.dc)
+          .filter((dc) => dc && dc.readyState === 'open');
+
+        if (channels.length === 0) {
+          ui.item.remove();
+          enqueueHttpUpload(file, targetId);
+          return;
+        }
+
+        let cancelled = false;
+        let finished = false;
+        ui.actionBtn.addEventListener('click', () => {
+          if (!finished) {
+            cancelled = true;
+            for (const dc of channels) {
+              if (dc.readyState === 'open') {
+                dc.send(JSON.stringify({ t: 'file-abort', id: transferId }));
+              }
+            }
+            ui.item.classList.add('cancelled');
+            ui.statusSpan.textContent = 'Cancelled';
+            ui.rateSpan.textContent = '';
+            ui.actionBtn.className = 'clay-btn clay-btn-sm';
+            ui.actionBtn.textContent = 'Dismiss';
+          } else {
+            ui.item.remove();
+          }
+        });
+
+        try {
+          const startMsg = JSON.stringify({
+            t: 'file-start',
+            id: transferId,
+            name: file.name || 'file',
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            sender: senderName,
+            targetId
+          });
+          for (const dc of channels) {
+            dc.send(startMsg);
+          }
+
+          const startedAt = performance.now();
+          let offset = 0;
+
+          while (offset < file.size) {
+            if (cancelled) return;
+            for (const dc of channels) {
+              if (dc.readyState !== 'open') {
+                throw new Error('P2P channel closed');
+              }
+              if (dc.bufferedAmount > P2P_HIGH_WATER) {
+                await new Promise((resolve) => {
+                  const onLow = () => {
+                    dc.removeEventListener('bufferedamountlow', onLow);
+                    resolve();
+                  };
+                  dc.addEventListener('bufferedamountlow', onLow);
+                  window.setTimeout(onLow, 200);
+                });
+              }
+            }
+
+            const slice = file.slice(offset, offset + P2P_CHUNK_SIZE);
+            const buf = await slice.arrayBuffer();
+            if (cancelled) return;
+            for (const dc of channels) {
+              dc.send(buf);
+            }
+            offset += buf.byteLength;
+
+            const pct = file.size > 0 ? Math.min(100, Math.round((offset / file.size) * 100)) : 100;
+            const elapsedSec = Math.max(0.05, (performance.now() - startedAt) / 1000);
+            const mbPerSec = (offset / (1024 * 1024)) / elapsedSec;
+            ui.track.setAttribute('aria-valuenow', String(pct));
+            ui.fill.style.width = pct + '%';
+            ui.statusSpan.textContent = 'P2P Direct...';
+            ui.rateSpan.textContent = pct + '% \u2022 ' + mbPerSec.toFixed(1) + ' MB/s';
+          }
+
+          const endMsg = JSON.stringify({ t: 'file-end', id: transferId });
+          for (const dc of channels) {
+            dc.send(endMsg);
+          }
+
+          finished = true;
+          ui.item.classList.add('done');
+          ui.track.setAttribute('aria-valuenow', '100');
+          ui.fill.style.width = '100%';
+          ui.statusSpan.textContent = 'Sent via P2P Direct!';
+          ui.rateSpan.textContent = '100%';
+          ui.actionBtn.className = 'clay-btn clay-btn-sm';
+          ui.actionBtn.textContent = 'Dismiss';
+          recordSendSummaryToast(targetId, file.name);
+          window.setTimeout(() => ui.item.remove(), 2600);
+        } catch {
+          if (!cancelled) {
+            ui.item.remove();
+            enqueueHttpUpload(file, targetId);
+          }
+        }
+      }
+
+      function enqueueHttpUpload(file, overrideTargetId) {
+        if (!file) return;
+        const targetId = overrideTargetId || state.targetId || 'all';
+        const senderName = getEffectiveSenderName();
+        const { item, track, fill, statusSpan, rateSpan, retryBtn, actionBtn } = createUploadQueueItem(file.name);
+
+        const xhr = new XMLHttpRequest();
+        const startedAt = performance.now();
+        let finished = false;
+
+        xhr.open('POST', '/api/upload', true);
+        xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'file'));
+        xhr.setRequestHeader('X-Sender-Name', encodeURIComponent(senderName));
+        xhr.setRequestHeader('X-Sender-Id', state.clientId || '');
+        xhr.setRequestHeader('X-Target-Id', targetId);
+        xhr.setRequestHeader('X-Room-Id', state.roomId || 'DEFAULT');
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+
+        retryBtn.addEventListener('click', () => {
+          item.remove();
+          enqueueFileUpload(file, targetId);
+        });
+
+        actionBtn.addEventListener('click', () => {
+          if (!finished) {
+            xhr.abort();
+          } else {
+            item.remove();
+          }
+        });
+
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable || e.total <= 0) {
+            statusSpan.textContent = 'Uploading ' + formatBytes(e.loaded);
+            return;
+          }
+          const pct = Math.min(100, Math.round((e.loaded / e.total) * 100));
+          const elapsedSec = Math.max(0.05, (performance.now() - startedAt) / 1000);
+          const mbPerSec = (e.loaded / (1024 * 1024)) / elapsedSec;
+          track.setAttribute('aria-valuenow', String(pct));
+          fill.style.width = pct + '%';
+          statusSpan.textContent = pct >= 100 ? 'Finishing...' : 'Uploading...';
+          rateSpan.textContent = pct + '% \u2022 ' + mbPerSec.toFixed(1) + ' MB/s';
+        };
+
+        xhr.onload = () => {
+          finished = true;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            item.classList.add('done');
+            track.setAttribute('aria-valuenow', '100');
+            fill.style.width = '100%';
+            statusSpan.textContent = 'Sent!';
+            rateSpan.textContent = '100%';
+            actionBtn.className = 'clay-btn clay-btn-sm';
+            actionBtn.textContent = 'Dismiss';
+            try {
+              const parsed = JSON.parse(xhr.responseText);
+              if (parsed && parsed.file) {
+                upsertFile(parsed.file, false);
+              }
+            } catch {
+              // WS file-added updates too
+            }
+            recordSendSummaryToast(targetId, file.name);
+            window.setTimeout(() => item.remove(), 2600);
+          } else {
+            item.classList.add('error');
+            statusSpan.textContent = 'Upload failed (' + xhr.status + ')';
+            retryBtn.hidden = false;
+            actionBtn.className = 'clay-btn clay-btn-sm';
+            actionBtn.textContent = 'Dismiss';
+          }
+        };
+
+        xhr.onerror = () => {
+          finished = true;
+          item.classList.add('error');
+          statusSpan.textContent = 'Network error';
+          retryBtn.hidden = false;
+          actionBtn.className = 'clay-btn clay-btn-sm';
+          actionBtn.textContent = 'Dismiss';
+        };
+
+        xhr.onabort = () => {
+          finished = true;
+          item.classList.add('cancelled');
+          statusSpan.textContent = 'Cancelled';
+          rateSpan.textContent = '';
+          retryBtn.hidden = false;
+          actionBtn.className = 'clay-btn clay-btn-sm';
+          actionBtn.textContent = 'Dismiss';
+        };
+
+        xhr.send(file);
+      }
+
+      function enqueueFileUpload(file, overrideTargetId) {
+        if (!file) return;
+        const targetId = overrideTargetId || state.targetId || 'all';
+        const canFitP2P = file.size <= MAX_P2P_FILE_BYTES && typeof RTCPeerConnection === 'function';
+
+        if (canFitP2P && targetId !== 'all') {
+          const entry = peers.get(targetId);
+          if (entry && entry.dc && entry.dc.readyState === 'open') {
+            sendFileViaP2P(file, [targetId], targetId);
+            return;
+          }
+        } else if (canFitP2P && targetId === 'all') {
+          const peerDevs = state.devices.filter((d) => d.id !== state.clientId && !d.offline);
+          if (
+            peerDevs.length > 0 &&
+            peerDevs.every((d) => peers.get(d.id)?.dc?.readyState === 'open')
+          ) {
+            sendFileViaP2P(file, peerDevs.map((d) => d.id), 'all');
+            return;
+          }
+        }
+
+        enqueueHttpUpload(file, targetId);
+      }
+
+      function handleFilesSelected(fileList, overrideTargetId) {
+        if (!fileList || fileList.length === 0) return;
+        const filesArr = Array.from(fileList);
+        if (filesArr.length > 1) {
+          showToast('Uploading ' + filesArr.length + ' files...');
+        }
+        for (const file of filesArr) {
+          enqueueFileUpload(file, overrideTargetId);
+        }
+      }
+
+      function sendRegister() {
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+        state.ws.send(JSON.stringify({
+          type: 'register',
+          name: getEffectiveSenderName(),
+          deviceType: inferDeviceType()
+        }));
+      }
+
+      function syncSendTextButton() {
+        el.sendTextBtn.disabled = !el.textShareInput.value.trim();
+      }
+
+      function sendTextShare(overrideText) {
+        const text = typeof overrideText === 'string' ? overrideText : el.textShareInput.value;
+        if (!text || !text.trim()) return;
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+          showToast('Not connected — reconnecting...', 'error');
+          return;
+        }
+        state.ws.send(JSON.stringify({
+          type: 'text-share',
+          text,
+          senderName: getEffectiveSenderName(),
+          targetId: state.targetId || 'all'
+        }));
+        if (typeof overrideText !== 'string') {
+          el.textShareInput.value = '';
+          syncSendTextButton();
+        }
+        showToast('Text sent!');
+      }
+
+      function scheduleReconnect() {
+        if (state.reconnectTimer) return;
+        const delay = Math.min(10000, Math.round(1000 * Math.pow(1.5, state.reconnectAttempt)));
+        state.reconnectAttempt += 1;
+        if (!navigator.onLine || state.reconnectAttempt >= 3) {
+          setConnectionState('disconnected', 'Disconnected');
+        } else {
+          setConnectionState('reconnecting', 'Reconnecting...');
+        }
+        state.reconnectTimer = window.setTimeout(() => {
+          state.reconnectTimer = null;
+          connectWebSocket();
+        }, delay);
+      }
+
+      function switchRoom(nextRoomRaw) {
+        const nextRoom = normalizeRoom(nextRoomRaw);
+        if (nextRoom === state.roomId) return;
+        state.roomId = nextRoom;
+        try {
+          const nextUrl = nextRoom === 'DEFAULT'
+            ? window.location.pathname
+            : window.location.pathname + '?room=' + encodeURIComponent(nextRoom);
+          window.history.replaceState(null, '', nextUrl);
+        } catch {
+          // Ignore
+        }
+
+        closeAllPeers();
+        for (const f of state.files) {
+          if (f && f.blobUrl) {
+            try {
+              URL.revokeObjectURL(f.blobUrl);
+            } catch {
+              // Ignore
+            }
+          }
+        }
+        state.devices = [];
+        state.files = [];
+        state.messages = [];
+        state.recentFileIds.clear();
+        state.targetId = 'all';
+        renderDevices();
+        renderFiles();
+        renderMessages();
+        loadServerInfo();
+
+        window.clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = null;
+        state.reconnectAttempt = 0;
+        if (state.ws) {
+          const oldWs = state.ws;
+          state.ws = null;
+          oldWs.close();
+        }
+        connectWebSocket();
+        showToast(nextRoom === 'DEFAULT' ? 'Switched to Local room' : 'Joined room ' + nextRoom);
+      }
+
+      function connectWebSocket() {
+        if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) {
+          return;
+        }
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const roomQuery = state.roomId === 'DEFAULT' ? '' : '?room=' + encodeURIComponent(state.roomId);
+        const ws = new WebSocket(proto + '//' + window.location.host + roomQuery);
+        state.ws = ws;
+
+        ws.addEventListener('open', () => {
+          state.reconnectAttempt = 0;
+          setConnectionState('connected', 'Connected');
+          sendRegister();
+          if (!state.lanUrl) {
+            loadServerInfo();
+          }
+        });
+
+        ws.addEventListener('message', (event) => {
+          let msg;
+          try {
+            msg = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+          if (!msg || typeof msg !== 'object') return;
+
+          switch (msg.type) {
+            case 'welcome': {
+              state.clientId = msg.clientId || '';
+              state.devices = Array.isArray(msg.devices) ? msg.devices : [];
+              state.files = Array.isArray(msg.files) ? msg.files : [];
+              mergeMessages(msg.messages);
+              const selfDev = state.devices.find((d) => d.id === state.clientId);
+              if (selfDev && !sanitizeLocalName(el.deviceNameInput.value)) {
+                state.deviceName = selfDev.name;
+                el.deviceNameInput.value = selfDev.name;
+              }
+              syncPeers(state.devices);
+              renderDevices();
+              renderFiles();
+              renderMessages();
+              break;
+            }
+            case 'devices': {
+              const prevCount = state.devices.length;
+              state.devices = Array.isArray(msg.devices) ? msg.devices : [];
+              syncPeers(state.devices);
+              renderDevices();
+              if (state.devices.length > prevCount && prevCount > 0) {
+                showToast('Device connected');
+              }
+              break;
+            }
+            case 'rtc-signal': {
+              handleRtcSignal(msg.from, msg.signal);
+              break;
+            }
+            case 'text-share': {
+              if (msg.message) {
+                addMessage(msg.message, true);
+              }
+              break;
+            }
+            case 'file-added': {
+              if (msg.file) {
+                upsertFile(msg.file, true);
+              }
+              break;
+            }
+            case 'file-deleted': {
+              if (msg.id) {
+                removeFileById(msg.id);
+              }
+              break;
+            }
+            case 'files-cleared': {
+              for (const f of state.files) {
+                if (f && f.blobUrl) {
+                  try {
+                    URL.revokeObjectURL(f.blobUrl);
+                  } catch {
+                    // Ignore
+                  }
+                }
+              }
+              state.files = [];
+              state.recentFileIds.clear();
+              renderFiles();
+              break;
+            }
+            default:
+              break;
+          }
+        });
+
+        ws.addEventListener('close', () => {
+          if (state.ws === ws) {
+            state.ws = null;
+            scheduleReconnect();
+          }
+        });
+
+        ws.addEventListener('error', () => {
+          if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+            ws.close();
+          }
+        });
+      }
+
+      // Initialize persisted device nickname
+      let storedName = '';
+      try {
+        storedName = sanitizeLocalName(window.localStorage.getItem(STORAGE_KEY_NAME));
+      } catch {
+        storedName = '';
+      }
+      state.deviceName = storedName || defaultDeviceName();
+      el.deviceNameInput.value = state.deviceName;
+
+      let nameDebounceTimer = null;
+      function commitDeviceName() {
+        const cleaned = sanitizeLocalName(el.deviceNameInput.value) || defaultDeviceName();
+        state.deviceName = cleaned;
+        try {
+          window.localStorage.setItem(STORAGE_KEY_NAME, cleaned);
+        } catch {
+          // Ignore storage issues
+        }
+        sendRegister();
+      }
+
+      el.deviceNameInput.addEventListener('input', () => {
+        window.clearTimeout(nameDebounceTimer);
+        nameDebounceTimer = window.setTimeout(commitDeviceName, 350);
+      });
+
+      el.deviceNameInput.addEventListener('blur', () => {
+        window.clearTimeout(nameDebounceTimer);
+        if (!sanitizeLocalName(el.deviceNameInput.value)) {
+          el.deviceNameInput.value = defaultDeviceName();
+        }
+        commitDeviceName();
+      });
+
+      el.deviceNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          el.deviceNameInput.blur();
+        }
+      });
+
+      // QR modal, banner & room controls
+      el.openQrBtn.addEventListener('click', () => setQrModalOpen(true, el.openQrBtn));
+      el.roomChipBtn.addEventListener('click', () => setQrModalOpen(true, el.roomChipBtn));
+      el.qrMiniBtn.addEventListener('click', () => setQrModalOpen(true, el.qrMiniBtn));
+      el.bannerZoomBtn.addEventListener('click', () => setQrModalOpen(true, el.bannerZoomBtn));
+      el.closeQrModalBtn.addEventListener('click', () => setQrModalOpen(false));
+      el.qrModal.addEventListener('click', (e) => {
+        if (e.target === el.qrModal) setQrModalOpen(false);
+      });
+      el.qrModal.addEventListener('keydown', (e) => trapModalFocus(el.qrModal, e));
+
+      el.bannerHideBtn.addEventListener('click', () => {
+        state.bannerDismissed = true;
+        syncPairingVisibility();
+      });
+
+      el.showBannerBtn.addEventListener('click', () => {
+        state.bannerDismissed = false;
+        syncPairingVisibility();
+        setQrModalOpen(false);
+      });
+
+      el.joinRoomForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        switchRoom(el.roomInput.value);
+      });
+
+      el.newRoomBtn.addEventListener('click', () => {
+        switchRoom(generateRoomCode());
+      });
+
+      async function handleCopyLanUrl(btn, defaultLabel) {
+        const url = state.lanUrl || el.lanUrlText.textContent || window.location.origin;
+        const ok = await copyText(url);
+        if (ok) {
+          btn.textContent = '\u2713 Copied!';
+          showToast('Link copied');
+          window.setTimeout(() => {
+            btn.textContent = defaultLabel;
+          }, 2000);
+        } else {
+          showToast('Could not copy link', 'error');
+        }
+      }
+
+      el.copyUrlBtn.addEventListener('click', () => handleCopyLanUrl(el.copyUrlBtn, 'Copy Link'));
+      el.bannerCopyBtn.addEventListener('click', () => handleCopyLanUrl(el.bannerCopyBtn, 'Copy Link'));
+
+      // Lightbox controls
+      el.closeLightboxBtn.addEventListener('click', closeLightbox);
+      el.lightboxModal.addEventListener('click', (e) => {
+        if (e.target === el.lightboxModal) closeLightbox();
+      });
+      el.lightboxModal.addEventListener('keydown', (e) => trapModalFocus(el.lightboxModal, e));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!el.qrModal.hidden) setQrModalOpen(false);
+          if (!el.lightboxModal.hidden) closeLightbox();
+        }
+      });
+
+      // Dropzone & file input
+      el.dropzone.addEventListener('click', () => el.fileInput.click());
+
+      el.fileInput.addEventListener('change', () => {
+        if (el.fileInput.files && el.fileInput.files.length > 0) {
+          handleFilesSelected(el.fileInput.files);
+          el.fileInput.value = '';
+        }
+      });
+
+      el.dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('dragover');
+      });
+
+      el.dropzone.addEventListener('dragleave', (e) => {
+        if (!el.dropzone.contains(e.relatedTarget)) {
+          el.dropzone.classList.remove('dragover');
+        }
+      });
+
+      el.dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('dragover');
+        dragDepth = 0;
+        el.globalDropOverlay.hidden = true;
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleFilesSelected(e.dataTransfer.files);
+        }
+      });
+
+      // Whole-window drag & drop overlay (flicker-free counter)
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        dragDepth += 1;
+        updateTargetHint();
+        el.globalDropOverlay.hidden = false;
+      });
+      window.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        e.preventDefault();
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          el.globalDropOverlay.hidden = true;
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        dragDepth = 0;
+        el.globalDropOverlay.hidden = true;
+        if (e.target === el.dropzone || el.dropzone.contains(e.target)) return;
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          e.preventDefault();
+          handleFilesSelected(e.dataTransfer.files);
+        }
+      });
+
+      // Paste screenshots/files anywhere
+      document.addEventListener('paste', (e) => {
+        if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length > 0) {
+          handleFilesSelected(e.clipboardData.files);
+        }
+      });
+
+      // Clear All files
+      el.clearAllBtn.addEventListener('click', clearAllFiles);
+
+      // Text share form & 1-tap Paste & Send
+      el.textShareInput.addEventListener('input', syncSendTextButton);
+
+      el.textForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        sendTextShare();
+      });
+
+      el.textShareInput.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          sendTextShare();
+        }
+      });
+
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+        el.pasteSendBtn.hidden = true;
+      } else {
+        el.pasteSendBtn.addEventListener('click', async () => {
+          try {
+            const clip = await navigator.clipboard.readText();
+            if (!clip || !clip.trim()) {
+              showToast('Clipboard is empty', 'error');
+              return;
+            }
+            sendTextShare(clip);
+          } catch {
+            showToast('Tap the text box and paste manually', 'error');
+            el.textShareInput.focus();
+          }
+        });
+      }
+
+      // Network recovery
+      window.addEventListener('offline', () => {
+        setConnectionState('disconnected', 'Offline');
+      });
+
+      window.addEventListener('online', () => {
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+          window.clearTimeout(state.reconnectTimer);
+          state.reconnectTimer = null;
+          state.reconnectAttempt = 0;
+          setConnectionState('reconnecting', 'Reconnecting...');
+          connectWebSocket();
+        }
+      });
+
+      syncSendTextButton();
+      renderDevices();
+      renderFiles();
+      renderMessages();
+      loadServerInfo();
+      connectWebSocket();
+    })();
+  </script>
+</body>
+</html>
