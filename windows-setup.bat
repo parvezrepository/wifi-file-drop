@@ -66,14 +66,13 @@ set "DESKTOP_URL=%USERPROFILE%\Desktop\WiFi Drop.url"
     echo IconIndex=0
 ) > "%DESKTOP_URL%"
 
-echo [*] Allowing port 3000 through Windows Firewall ^(click Yes if UAC asks^)...
-netsh advfirewall firewall show rule name="WiFi Drop 3000" >nul 2>&1
-if errorlevel 1 (
-    netsh advfirewall firewall add rule name="WiFi Drop 3000" dir=in action=allow protocol=TCP localport=3000 >nul 2>&1
-    if errorlevel 1 (
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\"WiFi Drop 3000\" dir=in action=allow protocol=TCP localport=3000' -Verb RunAs -Wait"
-    )
-)
+echo [*] Allowing port 3000 and Node.js through Windows Firewall ^(click Yes if UAC asks^)...
+for /f "delims=" %%N in ('where node 2^>nul') do set "NODE_EXE=%%N"
+if "%NODE_EXE%"=="" set "NODE_EXE=C:\Program Files\nodejs\node.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$cmds = \"netsh advfirewall firewall delete rule name='WiFi Drop 3000' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop 3000' dir=in action=allow protocol=TCP localport=3000 profile=any; netsh advfirewall firewall delete rule name='WiFi Drop Node' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop Node' dir=in action=allow program='%NODE_EXE%' profile=any; powershell -NoProfile -Command 'Get-NetFirewallApplicationFilter -Program ''*\node.exe'' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { `$_.Direction -eq ''Inbound'' -and `$_.Action -eq ''Block'' } | Set-NetFirewallRule -Action Allow -Profile Any'\"; " ^
+  "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); " ^
+  "if ($isAdmin) { cmd /c $cmds } else { Start-Process cmd -ArgumentList '/c', $cmds -Verb RunAs -Wait }" >nul 2>&1
 
 echo [*] Starting WiFi Drop in the background...
 powershell -NoProfile -Command "$running = Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' }; if (-not $running) { exit 1 }" >nul 2>&1
@@ -86,8 +85,9 @@ echo [*] Opening http://localhost:3000 in your browser...
 start "" "http://localhost:3000"
 echo.
 echo [OK] Setup complete!
+for /f "delims=" %%U in ('node -e "import('./server.js').then(m => console.log('http://' + m.detectLanIp() + ':3000'))" 2^>nul') do echo      - Phone URL ^(same Wi-Fi^): %%U
 echo      - WiFi Drop will now start automatically every time Windows boots.
-echo      - Use the "WiFi Drop" icon on your Desktop anytime to open it & scan the QR code.
+echo      - Use the "WiFi Drop" icon on your Desktop anytime to open it ^& scan the QR code.
 echo.
 pause
 goto MENU

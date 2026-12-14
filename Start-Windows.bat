@@ -55,14 +55,16 @@ if errorlevel 1 (
 )
 
 :CHECK_FIREWALL
-:: 3. Ensure Windows Firewall allows LAN devices to connect (only asks UAC once if rule missing)
-netsh advfirewall firewall show rule name="WiFi Drop %PORT_NUM%" >nul 2>&1
+:: 3. Ensure Windows Firewall allows port and node.exe on ANY network profile (only prompts UAC if missing)
+for /f "delims=" %%N in ('where node 2^>nul') do set "NODE_EXE=%%N"
+if "%NODE_EXE%"=="" set "NODE_EXE=C:\Program Files\nodejs\node.exe"
+netsh advfirewall firewall show rule name="WiFi Drop Node" >nul 2>&1
 if errorlevel 1 (
-    echo [*] Allowing port %PORT_NUM% in Windows Firewall (click Yes if prompted)...
-    netsh advfirewall firewall add rule name="WiFi Drop %PORT_NUM%" dir=in action=allow protocol=TCP localport=%PORT_NUM% >nul 2>&1
-    if errorlevel 1 (
-        powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process netsh -ArgumentList 'advfirewall firewall add rule name=\"WiFi Drop %PORT_NUM%\" dir=in action=allow protocol=TCP localport=%PORT_NUM%' -Verb RunAs -Wait" >nul 2>&1
-    )
+    echo [*] Allowing port %PORT_NUM% and Node.js in Windows Firewall ^(click Yes if prompted^)...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "$cmds = \"netsh advfirewall firewall delete rule name='WiFi Drop %PORT_NUM%' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop %PORT_NUM%' dir=in action=allow protocol=TCP localport=%PORT_NUM% profile=any; netsh advfirewall firewall delete rule name='WiFi Drop Node' >nul 2>&1; netsh advfirewall firewall add rule name='WiFi Drop Node' dir=in action=allow program='%NODE_EXE%' profile=any; powershell -NoProfile -Command 'Get-NetFirewallApplicationFilter -Program ''*\node.exe'' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { `$_.Direction -eq ''Inbound'' -and `$_.Action -eq ''Block'' } | Set-NetFirewallRule -Action Allow -Profile Any'\"; " ^
+      "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); " ^
+      "if ($isAdmin) { cmd /c $cmds } else { Start-Process cmd -ArgumentList '/c', $cmds -Verb RunAs -Wait }" >nul 2>&1
 )
 
 :: 4. If already running on this port, just open the browser; otherwise start server + open browser

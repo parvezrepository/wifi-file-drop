@@ -12,7 +12,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const VIRTUAL_IFACE_RE =
-  /^(lo|loopback|docker|veth|br-|virbr|vboxnet|vmnet|utun|tun|tap|wg|tailscale|zt|podman|cni|flannel|wsl)|vethernet|vmware|virtualbox|host-only/i;
+  /^(lo|loopback|docker|veth|br-|virbr|vboxnet|vmnet|utun|tun|tap|wg|tailscale|zt|podman|cni|flannel|wsl)|vethernet|vmware|virtualbox|host-only|hyper-v|bluetooth|npcap|openvpn|warp|radmin|hamachi|nordlynx|proton|surfshark|mullvad|wi-fi direct|local area connection\*|teredo|isatap/i;
+
+const PREFERRED_LAN_IFACE_RE = /^(wi-?fi|wlan|wireless|en\d+|eth\d+|ethernet)/i;
 
 const ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const SAFE_PREVIEW_MIMES = new Set([
@@ -104,13 +106,12 @@ function isLocalHostHeader(hostHeader) {
 }
 
 /**
- * Detect the primary non-internal LAN IPv4 address.
- * Honors explicit HOST_IP env override and deprioritizes virtual/container/WSL NICs.
+ * Return ranked non-internal LAN IPv4 candidates (best Wi-Fi/Ethernet first).
  */
-export function detectLanIp() {
+export function detectLanIps() {
   const override = process.env.HOST_IP;
   if (typeof override === 'string' && override.trim() !== '') {
-    return override.trim();
+    return [{ address: override.trim(), label: 'HOST_IP' }];
   }
 
   const interfaces = os.networkInterfaces();
@@ -119,6 +120,7 @@ export function detectLanIp() {
   for (const [ifaceName, entries] of Object.entries(interfaces)) {
     if (!Array.isArray(entries)) continue;
     const isVirtual = VIRTUAL_IFACE_RE.test(ifaceName);
+    const isPreferredName = PREFERRED_LAN_IFACE_RE.test(ifaceName);
 
     for (const iface of entries) {
       if (!iface) continue;
@@ -126,23 +128,45 @@ export function detectLanIp() {
       if (iface.internal) continue;
       if (!iface.address || iface.address.startsWith('169.254.')) continue;
 
-      let priority = 4;
+      let priority = 50;
       if (isVirtual) {
-        priority = 5;
+        priority = 90;
+      } else if (iface.address.startsWith('192.168.56.') || iface.address.startsWith('192.168.137.')) {
+        // Common VirtualBox host-only & Windows ICS/hotspot subnets; keep below main router LAN
+        priority = 60;
       } else if (iface.address.startsWith('192.168.')) {
-        priority = 1;
+        priority = 10;
       } else if (iface.address.startsWith('10.')) {
-        priority = 2;
+        priority = 20;
       } else if (/^172\.(1[6-9]|2\d|3[01])\./.test(iface.address)) {
-        priority = 3;
+        priority = 30;
       }
 
-      candidates.push({ address: iface.address, priority });
+      if (!isVirtual && isPreferredName) {
+        priority -= 5;
+      }
+
+      candidates.push({ address: iface.address, label: ifaceName, priority });
     }
   }
 
   candidates.sort((a, b) => a.priority - b.priority);
-  return candidates.length > 0 ? candidates[0].address : '127.0.0.1';
+  const seen = new Set();
+  const unique = [];
+  for (const c of candidates) {
+    if (seen.has(c.address)) continue;
+    seen.add(c.address);
+    unique.push({ address: c.address, label: c.label });
+  }
+  return unique.length > 0 ? unique : [{ address: '127.0.0.1', label: 'loopback' }];
+}
+
+/**
+ * Detect the primary non-internal LAN IPv4 address.
+ * Honors explicit HOST_IP env override and deprioritizes virtual/container/WSL NICs.
+ */
+export function detectLanIp() {
+  return detectLanIps()[0].address;
 }
 
 /**
@@ -461,11 +485,28 @@ export function createServer(options = {}) {
     const roomId = normalizeRoomId(req.query.room);
     const reqHost = req.get('host') || '';
     const usePublicHost = reqHost !== '' && !isLocalHostHeader(reqHost);
-    const baseUrl = usePublicHost ? `${req.protocol}://${reqHost}` : serverInfo.url;
     const isDefaultRoom = roomId === 'DEFAULT';
 
-    if (!usePublicHost && isDefaultRoom) {
-      res.json(getInfo());
+    const lanCandidates = detectLanIps();
+    const requestedIp = typeof req.query.ip === 'string' ? req.query.ip.trim() : '';
+    const matchedCandidate = lanCandidates.find((c) => c.address === requestedIp);
+    const activeIp = matchedCandidate ? matchedCandidate.address : serverInfo.ip;
+
+    const baseUrl = usePublicHost
+      ? `${req.protocol}://${reqHost}`
+      : `http://${activeIp}:${serverInfo.port}`;
+
+    const candidates = usePublicHost
+      ? []
+      : lanCandidates.map((c) => {
+          const cUrl = isDefaultRoom
+            ? `http://${c.address}:${serverInfo.port}`
+            : `http://${c.address}:${serverInfo.port}/?room=${encodeURIComponent(roomId)}`;
+          return { ip: c.address, label: c.label, url: cUrl };
+        });
+
+    if (!usePublicHost && isDefaultRoom && !matchedCandidate) {
+      res.json({ ...getInfo(), candidates });
       return;
     }
 
@@ -474,10 +515,11 @@ export function createServer(options = {}) {
       const qrSvg = await QRCode.toString(url, { type: 'svg', margin: 1 });
       res.json({
         url,
-        ip: serverInfo.ip,
+        ip: activeIp,
         port: serverInfo.port,
         roomId,
         isPublic: usePublicHost,
+        candidates,
         qrSvg,
       });
     } catch {

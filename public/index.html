@@ -1711,6 +1711,8 @@
           <button id="copyUrlBtn" class="clay-btn clay-btn-yellow" type="button">Copy Link</button>
         </div>
 
+        <div id="ipCandidatesRow" class="modal-url-row" style="justify-content:center;" hidden></div>
+
         <div class="modal-url-row" style="justify-content:center;">
           <button id="showBannerBtn" class="clay-btn clay-btn-sm" type="button" hidden>Show Top QR Banner</button>
         </div>
@@ -1807,6 +1809,8 @@
         messages: [],
         targetId: 'all',
         lanUrl: '',
+        selectedIp: '',
+        candidates: [],
         qrSvg: '',
         bannerDismissed: false,
         recentFileIds: new Set(),
@@ -1863,6 +1867,7 @@
         qrModalContainer: document.getElementById('qrModalContainer'),
         qrRoomCodeText: document.getElementById('qrRoomCodeText'),
         lanUrlText: document.getElementById('lanUrlText'),
+        ipCandidatesRow: document.getElementById('ipCandidatesRow'),
         copyUrlBtn: document.getElementById('copyUrlBtn'),
         showBannerBtn: document.getElementById('showBannerBtn'),
         joinRoomForm: document.getElementById('joinRoomForm'),
@@ -2240,19 +2245,51 @@
         el.roomInput.value = isDefault ? '' : state.roomId;
       }
 
+      function renderIpCandidates() {
+        el.ipCandidatesRow.textContent = '';
+        if (!Array.isArray(state.candidates) || state.candidates.length <= 1) {
+          el.ipCandidatesRow.hidden = true;
+          return;
+        }
+        el.ipCandidatesRow.hidden = false;
+        const lbl = document.createElement('span');
+        lbl.className = 'muted-hint';
+        lbl.textContent = 'Switch adapter:';
+        el.ipCandidatesRow.appendChild(lbl);
+
+        for (const c of state.candidates) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = state.selectedIp ? state.selectedIp === c.ip : state.lanUrl.includes(c.ip);
+          btn.className = 'clay-btn clay-btn-sm' + (active ? ' clay-btn-yellow' : '');
+          btn.textContent = c.label + ' (' + c.ip + ')';
+          btn.addEventListener('click', () => {
+            state.selectedIp = c.ip;
+            loadServerInfo();
+          });
+          el.ipCandidatesRow.appendChild(btn);
+        }
+      }
+
       async function loadServerInfo() {
         syncRoomUi();
         try {
-          const query = state.roomId === 'DEFAULT' ? '' : '?room=' + encodeURIComponent(state.roomId);
-          const res = await fetch('/api/info' + query, { cache: 'no-store' });
+          const qs = new URLSearchParams();
+          if (state.roomId !== 'DEFAULT') qs.set('room', state.roomId);
+          if (state.selectedIp) qs.set('ip', state.selectedIp);
+          const queryStr = qs.toString();
+          const res = await fetch('/api/info' + (queryStr ? '?' + queryStr : ''), { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           state.lanUrl = data.url || window.location.origin;
+          state.selectedIp = data.ip || state.selectedIp;
+          state.candidates = Array.isArray(data.candidates) ? data.candidates : [];
           state.qrSvg = data.qrSvg || '';
           el.lanUrlText.textContent = state.lanUrl;
           el.bannerUrlText.textContent = state.lanUrl;
           renderQrInto(el.qrMiniBtn, state.qrSvg);
           renderQrInto(el.qrModalContainer, state.qrSvg);
+          renderIpCandidates();
         } catch {
           el.lanUrlText.textContent = window.location.href;
           el.bannerUrlText.textContent = window.location.href;
