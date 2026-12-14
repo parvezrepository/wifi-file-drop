@@ -74,12 +74,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); " ^
   "if ($isAdmin) { cmd /c $cmds } else { Start-Process cmd -ArgumentList '/c', $cmds -Verb RunAs -Wait }" >nul 2>&1
 
-echo [*] Starting WiFi Drop in the background...
-powershell -NoProfile -Command "$running = Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' }; if (-not $running) { exit 1 }" >nul 2>&1
-if errorlevel 1 (
-    wscript.exe "%STARTUP_VBS%"
-    timeout /t 2 /nobreak >nul
-)
+echo [*] Restarting WiFi Drop in the background...
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
+wscript.exe "%STARTUP_VBS%"
+timeout /t 2 /nobreak >nul
 
 echo [*] Opening http://localhost:3000 in your browser...
 start "" "http://localhost:3000"
