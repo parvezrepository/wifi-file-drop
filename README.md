@@ -21,9 +21,9 @@ Transferring files, screenshots, links, or OTPs between **PC ↔ Mobile** and **
 
 ## Key Features
 
-- **Instant QR Pairing:** Auto-detects the host PC's primary LAN IPv4 address, prints an ASCII QR code in the terminal, and serves a scannable SVG QR code in the browser UI.
+- **Instant QR Pairing & Smart LAN Detection:** Auto-detects the host PC's real Wi-Fi/Ethernet IPv4 address (deprioritizing VirtualBox `192.168.56.*`, Windows Hotspot `192.168.137.*`, VPNs, and WSL/Hyper-V), prints an ASCII QR code in the terminal, and includes a **Switch adapter** selector inside the **Connect Device** modal when multiple network adapters exist.
 - **Hybrid Transfer Engine (`P2P Direct` + HTTP Streaming):**
-  - **WebRTC DataChannel (`<= 512 MB`):** Transfers files directly peer-to-peer (`64 KB` chunks with `bufferedAmountLowThreshold` backpressure) when peers are connected in the same room.
+  - **WebRTC DataChannel (`<= 512 MB`):** Transfers files directly peer-to-peer (`64 KB` chunks with `bufferedAmountLowThreshold` backpressure) when peers are connected in the same room, updating **Shared Files** on both sender and receiver.
   - **HTTP Disk Streaming Fallback:** Uses raw `req.pipe(fs.createWriteStream(...))` and `res.sendFile(...)` (`requestTimeout = 0`) for flat RAM usage even on multi-GB files or strict networks.
 - **Private Rooms & Local Mode:**
   - Defaults to an instant shared `Local` room on home/office Wi-Fi (`localhost` / LAN IP).
@@ -63,10 +63,10 @@ flowchart LR
 Double-click **`Start-Windows.bat`**:
 - Auto-checks/installs Node.js LTS via `winget` (if missing)
 - Runs `npm install` on first launch
-- Adds Windows Firewall rule for port `3000`
-- Starts the server and opens `http://localhost:3000`
+- Adds Windows Firewall rules for port `3000` + `node.exe` across all network profiles and converts any inbound `Block` rules on `node.exe`
+- Restarts any stale background `server.js` and opens `http://localhost:3000`
 
-*(Want WiFi Drop to start silently every time Windows boots? Use `windows-setup.bat`.)*
+*(Want WiFi Drop to start silently every time Windows boots? Run **`windows-setup.bat`** and choose `[1]`.)*
 
 ### Linux (1-Click)
 ```bash
@@ -90,6 +90,15 @@ HOST_IP=192.168.1.50 npm start       # Override detected LAN IP
 
 ### Deploy Online (Render Blueprint)
 This repo includes `render.yaml` for free Web Service deployment on [Render](https://render.com) (note: persistent WebSockets require a Node web service rather than serverless functions).
+
+---
+
+## Troubleshooting (LAN & Windows)
+
+- **Phone can't open the scanned QR URL:**
+  - Verify the QR shows your router LAN IP (e.g. `192.168.0.x` / `192.168.1.x`) and not a virtual adapter like `192.168.56.1`. If your PC has multiple adapters, click **Connect Device → Switch adapter**.
+  - Confirm PC (Ethernet/Wi-Fi) and Phone (Wi-Fi) are on the **same router/subnet** (`ipconfig` on Windows vs Phone Wi-Fi IP) and that **AP / Client Isolation** is disabled on your router.
+  - If a third-party antivirus firewall (Kaspersky, Avast, McAfee, Bitdefender) is active on Windows, allow inbound TCP port `3000` / `node.exe`.
 
 ---
 
